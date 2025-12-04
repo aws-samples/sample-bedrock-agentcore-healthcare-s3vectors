@@ -1,0 +1,6 @@
+Target directory: /Users/achintan/Desktop/ProServe/blog/aws-samples-publication/healthcare-ai-agents-s3vectors
+Lint:
+✔  license-file-exists: Found file (LICENSE)
+✔  readme-file-exists: Found file (README.md)
+✔  third-party-license-file: Found file (THIRD-PARTY-LICENSES)
+✔  notice-file-exists: Found file (NOTICE)

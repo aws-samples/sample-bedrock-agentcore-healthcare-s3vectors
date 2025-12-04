@@ -1,0 +1,13 @@
+# Healthcare AI Agent Configuration
+agent:
+  mode: local  # 'local' or 'agentcore'
+  
+  # AgentCore settings (when mode = 'agentcore')
+  agentcore:
+    arn: "arn:aws:bedrock-agentcore:us-east-1:624338669538:runtime/lambda_handler-NAUB339JEr"
+    region: "us-east-1"
+  
+  # Local settings (when mode = 'local')
+  local:
+    model: "anthropic.claude-3-5-sonnet-20240620-v1:0"
+    temperature: 0.1

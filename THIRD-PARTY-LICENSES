@@ -1,0 +1,87 @@
+# Third-Party Licenses
+
+This project uses the following third-party software:
+
+## Python Dependencies
+
+### strands-agents
+- License: Apache-2.0
+- Copyright: Amazon.com, Inc. or its affiliates
+
+### strands-agents-tools
+- License: Apache-2.0
+- Copyright: Amazon.com, Inc. or its affiliates
+
+### bedrock-agentcore
+- License: Amazon Software License
+- Copyright: Amazon.com, Inc. or its affiliates
+
+### bedrock-agentcore-starter-toolkit
+- License: Amazon Software License
+- Copyright: Amazon.com, Inc. or its affiliates
+
+### boto3
+- License: Apache-2.0
+- Copyright: Amazon.com, Inc. or its affiliates
+
+### fastapi
+- License: MIT
+- Copyright: Sebastián Ramírez
+- URL: https://github.com/tiangolo/fastapi
+
+### uvicorn
+- License: BSD-3-Clause
+- Copyright: Encode OSS Ltd.
+- URL: https://github.com/encode/uvicorn
+
+### streamlit
+- License: Apache-2.0
+- Copyright: Streamlit Inc.
+- URL: https://github.com/streamlit/streamlit
+
+### opensearch-py
+- License: Apache-2.0
+- Copyright: OpenSearch Contributors
+- URL: https://github.com/opensearch-project/opensearch-py
+
+### PyPDF2
+- License: BSD-3-Clause
+- Copyright: Mathieu Fenniak
+- URL: https://github.com/py-pdf/pypdf
+
+## Data Sources
+
+### ACR Appropriateness Criteria
+- License: Public domain (educational use)
+- Source: American College of Radiology
+- URL: https://www.acr.org/Clinical-Resources/ACR-Appropriateness-Criteria
+
+### Normal Chest X-ray Educational Material
+- License: Public domain (educational use)
+- Source: Kenhub
+- URL: https://www.kenhub.com/en/library/anatomy/normal-chest-x-ray
+
+### Washington State HCA Respiratory Care Billing Data
+- License: Public domain (government data)
+- Source: Washington State Health Care Authority
+- URL: https://www.hca.wa.gov/billers-providers-partners/prior-authorization-claims-and-billing/provider-billing-guides-and-fee-schedules
+
+### FHIR Patient Records
+- License: N/A (Synthetic data generated for this sample)
+- Note: No real patient health information (PHI) is included
+
+---
+
+## License Texts
+
+### Apache License 2.0
+Full text available at: https://www.apache.org/licenses/LICENSE-2.0
+
+### MIT License
+Full text available at: https://opensource.org/licenses/MIT
+
+### BSD-3-Clause License
+Full text available at: https://opensource.org/licenses/BSD-3-Clause
+
+### Amazon Software License
+Full text available at: https://aws.amazon.com/asl/

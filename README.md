@@ -1,0 +1,356 @@
+# Healthcare AI Agents with S3 Vectors
+
+## Overview
+
+This multi-agent healthcare system demonstrates AI-powered clinical decision support using Amazon S3 Vectors for semantic search across medical knowledge bases. The solution integrates three healthcare data sources—ACR radiology guidelines, synthetic FHIR patient records, and Washington State respiratory care billing data—deployed on Amazon Bedrock AgentCore Runtime using the Strands Agents framework.
+
+Specialized agents provide clinical decision support, patient similarity analysis, radiology validation, and billing code lookup through vector similarity search for evidence-based responses to clinical queries.
+
+![Healthcare Data Pipeline](generated-diagrams/architecture.png)
+
+
+## Architecture
+
+This solution uses Amazon Bedrock AgentCore to orchestrate multiple specialized healthcare agents that execute multistep clinical tasks across medical data sources. The system employs the "Agent as Tools" pattern from Strands Agents framework for coordinated decision-making.
+
+### Multi-Agent System
+
+**Medical Supervisor Orchestrator**
+- Implements "Agents as Tools" pattern for coordination
+- Routes queries to specialized agents: `clinical_decision_support_agent`, `patient_similarity_agent`, `medical_billing_agent`
+- Synthesizes responses from multiple data sources
+
+**Clinical Decision Agent**
+- Tools: `search_medical_guidelines`, `find_relevant_cases`, `validate_radiology_report`
+- Searches ACR guidelines and validates radiology reports
+- Finds relevant patient cases using S3 Vectors similarity search
+- Data sources: ACR guidelines, FHIR patient records
+
+**Patient Similarity Agent**
+- Tools: `find_similar_patients`
+- Analyzes FHIR patient data for demographic and clinical similarity
+- Vector-based patient cohort identification
+- Data sources: FHIR patient database
+
+**Medical Billing Agent**
+- Tools: `query_medical_billing`, `calculate_supply_costs`, `check_authorization_requirements`
+- Queries CPT codes, fee schedules, and coverage limits
+- Identifies prior authorization requirements
+- Data sources: Washington State respiratory care billing data
+
+
+## Data Sources
+
+This solution uses synthetic and publicly available medical data for demonstration purposes. **All data has been carefully curated to ensure no real patient information is included.**
+
+### ACR Guidelines Database
+- **Files**: `ACR_Chest.pdf`, `NormalChest.pdf`
+- **Content**: Official ACR Appropriateness Criteria for routine chest imaging and normal chest X-ray educational material
+- **Source**: [ACR Appropriateness Criteria](https://www.acr.org/Clinical-Resources/ACR-Appropriateness-Criteria), [Normal Chest X-ray](https://www.kenhub.com/en/library/anatomy/normal-chest-x-ray)
+- **Categories**: Imaging protocols, appropriateness criteria, quality standards, safety guidelines
+
+### FHIR Patient Database
+- **Files**: 5 synthetic FHIR R4 patient encounter JSON files
+- **Content**: Fictional patient demographics, conditions, medications, and encounter data
+- **Components**: Patient demographics, clinical encounters, medications, conditions, observations
+
+Sample FHIR structure:
+```json
+{
+  "resourceType": "Patient",
+  "id": "patient-001",
+  "name": [{"family": "Martinez", "given": ["Emma", "Rose"]}],
+  "gender": "female",
+  "birthDate": "2015-08-22",
+  "encounter": {
+    "type": "Well child visit",
+    "condition": "Routine child health examination without abnormal findings"
+  }
+}
+```
+
+### Respiratory Billing Database
+- **File**: `hca_billing_guides_structured.json` (466 billing items)
+- **Content**: Washington State HCA respiratory care billing codes, fees, and coverage information
+- **Source**: [Washington State HCA](https://www.hca.wa.gov/billers-providers-partners/prior-authorization-claims-and-billing/provider-billing-guides-and-fee-schedules) (Extracted: January 5, 2025)
+- **Components**: CPT codes, fee schedules, coverage limits, prior authorization requirements
+
+Sample billing data:
+| CPT Code | Description | Fee | Coverage | Limits |
+|:---------|:------------|:----|:---------|:-------|
+| A4216 | Sterile water, metered dose dispenser | $0.41 | Limited | 100 every 30 days |
+| A4217 | Water, sterile, for irrigation | $3.36 | Limited | 50 every 30 days |
+
+**⚠️ Disclaimer**: This solution uses synthetic data for demonstration purposes only. For production healthcare applications, ensure compliance with HIPAA, GDPR, and other applicable healthcare data regulations.
+
+
+
+## Deployment
+
+### Prerequisites
+
+**Required AWS Services:**
+- Amazon Bedrock (Claude Sonnet 4.5)
+- Amazon S3 (vector storage)
+- Amazon Titan Embeddings v2
+- IAM roles with appropriate permissions
+
+**Development Environment:**
+- Python 3.11+
+- AWS CLI configured
+- Git
+
+### Setup
+
+```bash
+# Clone repository
+git clone git@ssh.code.aws.dev:proserve/achintan/healthcare-ai-agents-s3vectors.git
+cd healthcare-ai-agents-s3vectors
+
+# Configure AWS credentials (choose one method)
+
+# Option 1: AWS SSO
+aws configure sso
+# Follow prompts to authenticate via SSO portal
+
+# Option 2: Assume IAM Role
+aws sts assume-role \
+  --role-arn arn:aws:iam::ACCOUNT_ID:role/ROLE_NAME \
+  --role-session-name healthcare-ai-session
+
+# Export temporary credentials from assume-role output
+export AWS_ACCESS_KEY_ID=<AccessKeyId>
+export AWS_SECRET_ACCESS_KEY=<SecretAccessKey>
+export AWS_SESSION_TOKEN=<SessionToken>
+
+# Verify AWS credentials
+aws sts get-caller-identity
+
+# Create virtual environment
+python -m venv venv
+source venv/bin/activate  # Windows: venv\Scripts\activate
+
+# Install dependencies
+pip install -r requirements.txt
+```
+
+### Two-Stage Deployment
+
+**Stage 1: Infrastructure & Knowledge Base**
+
+Deploy CloudFormation stack with all infrastructure:
+
+```bash
+aws cloudformation create-stack \
+  --stack-name HealthcareAIAgentsInfra \
+  --template-body file://infrastructure.yaml \
+  --capabilities CAPABILITY_NAMED_IAM \
+  --region us-east-1
+
+# Wait for completion
+aws cloudformation wait stack-create-complete \
+  --stack-name HealthcareAIAgentsInfra \
+  --region us-east-1
+```
+
+This creates:
+- AgentCore IAM role with Knowledge Base permissions
+- OpenSearch Serverless collection for ACR guidelines
+- S3 bucket for ACR guidelines (with auto-cleanup Lambda)
+- Knowledge Base IAM role
+- Lambda for OpenSearch index creation
+
+**Stage 2: Create S3 Vector Indexes**
+
+For FHIR patient data and medical billing:
+
+```bash
+# Fetch billing data from Washington State HCA
+cd medical_documents/clinical_billing
+python billing_info_fetcher.py --category "Respiratory Care"
+cd ../..
+
+# Create S3 Vector indexes
+python vector_pipeline/create_s3_vector_indexes.py
+
+# Generate and ingest FHIR embeddings
+python vector_pipeline/generate_fhir_embeddings.py
+python vector_pipeline/ingest_fhir_vectors.py
+
+# Generate and ingest billing embeddings
+python vector_pipeline/generate_billing_embeddings.py --category respiratory_care
+python vector_pipeline/ingest_medical_billing_vectors.py --category respiratory_care
+```
+
+**Stage 3: Ingest ACR Guidelines**
+
+Upload ACR PDFs and create Knowledge Base:
+
+```bash
+# Upload ACR guidelines to S3
+python vector_pipeline/ingest_acr_guidelines.py
+
+# Create Knowledge Base and start ingestion
+python vector_pipeline/setup_knowledge_base.py
+```
+
+This will:
+1. Upload ACR guideline PDFs to S3
+2. Create Bedrock Knowledge Base with OpenSearch backend
+3. Configure S3 data source with foundation model parsing (BDA)
+4. Start ingestion job and wait for completion
+
+**Stage 4: AgentCore Runtime**
+
+Run `./deploy.sh` to:
+1. Extract IAM role ARN from CloudFormation
+2. Package agent code and dependencies
+3. Deploy multi-agent system to Amazon Bedrock AgentCore
+4. Configure lambda_handler.py as runtime entrypoint
+
+```bash
+./deploy.sh
+```
+
+### Testing
+
+```bash
+# Test medical billing
+agentcore invoke '{"prompt": "What is the billing code for sterile water in nebulizer treatments?"}'
+
+# Test patient similarity
+agentcore invoke '{"prompt": "Find similar patients for a 65-year-old male with diabetes"}'
+
+# Test clinical decision support
+agentcore invoke '{"prompt": "Recommend imaging protocol for pediatric respiratory symptoms"}'
+```
+
+**Stage 5: User Interface**
+
+The Streamlit web application supports two deployment modes:
+
+**Mode 1: Local Development (Strands Agents)**
+
+Run agents locally using the Strands framework:
+
+```bash
+# Set local mode
+export AGENT_MODE=local
+
+# Launch Streamlit app
+cd streamlit_app
+streamlit run strands_medical_app.py
+```
+
+Access at: `http://localhost:8501/`
+
+**Mode 2: Production (AgentCore Runtime)**
+
+Connect to deployed AgentCore runtime:
+
+```bash
+# Set AgentCore mode
+export AGENT_MODE=agentcore
+export AGENTCORE_ARN=arn:aws:bedrock-agentcore:region:account:runtime/healthcare_ai_agents-byR4sz6E24
+export AWS_DEFAULT_REGION=us-east-1
+
+# Launch Streamlit app
+cd streamlit_app
+streamlit run strands_medical_app.py
+```
+
+Access at: `http://localhost:8501/`
+
+**Application Features:**
+- Interactive chat interface for natural language queries
+- Agent selection for targeted analysis
+- Result visualization with charts and tables
+- Session management with conversation history
+
+
+
+## Example Usage
+
+### Clinical Decision Support
+
+**Query**: "What are the ACR appropriateness criteria for routine chest X-ray on hospital admission for patients without cardiopulmonary symptoms?"
+
+**Agent Response Flow**:
+1. Medical Supervisor routes query to Clinical Decision Agent
+2. Clinical Decision Agent searches ACR guidelines using Knowledge Base
+3. Returns evidence-based imaging protocol recommendations
+
+**Expected Output**: ACR guideline recommendations indicating routine chest X-rays are usually not appropriate for asymptomatic patients on admission
+
+### Patient Similarity Analysis
+
+**Query**: "Find patients similar to a 65-year-old male with diabetes and hypertension"
+
+**Agent Response Flow**:
+1. Medical Supervisor routes query to Patient Similarity Agent
+2. Patient Similarity Agent searches FHIR database using vector similarity
+3. Returns matching patients with demographic and clinical similarity scores
+
+**Expected Output**: List of similar patients with conditions, medications, and similarity metrics
+
+### Medical Billing Lookup
+
+**Query**: "What is the billing code and cost for sterile water used in nebulizer treatments?"
+
+**Agent Response Flow**:
+1. Medical Supervisor routes query to Medical Billing Agent
+2. Medical Billing Agent searches respiratory billing database
+3. Returns CPT codes, fees, coverage limits, and prior authorization requirements
+
+**Expected Output**: CPT code A4216, fee $0.41, coverage limit 100 every 30 days
+
+### Multi-Agent Query
+
+**Query**: "I was diagnosed with COPD. What supplies will I need and what will they cost?"
+
+**Agent Response Flow**:
+1. Medical Supervisor coordinates multiple agents
+2. Clinical Decision Agent retrieves COPD treatment guidelines
+3. Medical Billing Agent calculates supply costs (nebulizer, oxygen, medications)
+4. Medical Supervisor synthesizes comprehensive response with clinical recommendations and cost breakdown
+
+**Expected Output**: COPD supply list with CPT codes, monthly costs, prior authorization requirements, and clinical usage guidance
+
+
+## Security
+
+### AgentCore Security
+- **IAM-Based Authentication**: CloudFormation-managed IAM roles with least-privilege permissions
+- **Workload Identity**: Each agent runtime has unique workload identity
+- **Network Isolation**: Agents run in isolated runtime environments
+- **Secure Communication**: Agents communicate through AgentCore's secure runtime with TLS encryption
+
+### Data Protection
+- **Encryption in Transit**: TLS encryption for all agent communications
+- **Encryption at Rest**: S3 Vectors and CloudWatch logs encrypted
+- **Access Control**: Fine-grained IAM permissions for each agent
+- **Audit Logging**: Complete audit trail in CloudWatch
+
+### Data Compliance
+- **Synthetic Data**: Uses de-identified and synthetic medical records only
+- **No PHI**: No Protected Health Information in dataset
+- **Development Purpose**: Designed for demonstration and development
+
+**Security Best Practices:**
+- No hardcoded credentials or secrets
+- Principle of least privilege for all IAM roles
+- Secure credential management through AWS services
+
+## License
+
+This project is licensed under the MIT License. The open-source packages used in this project are under their respective licenses.
+
+Users of medical datasets must abide by HIPAA regulations and ensure proper de-identification of patient data.
+
+## Citation
+
+This healthcare AI agents implementation builds upon AWS best practices for medical AI and follows established patterns from the AWS Healthcare and Life Sciences solutions library.
+
+---
+
+*This healthcare AI solution demonstrates the power of multi-agent systems in clinical decision support, combining the latest advances in generative AI with established medical knowledge bases and standards.* 🏥✨

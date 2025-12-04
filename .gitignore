@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+.env
+.DS_Store
+*.log
+
+# Local test files
+local_tests/
+
+# AgentCore deployment artifacts
+.bedrock_agentcore/
+.bedrock_agentcore.yaml
+
+# Generated medical data files
+medical_documents/clinical_billing/hca_billing_guides_structured.json
+medical_documents/clinical_billing/respiratory_care_dataset.csv
+medical_documents/clinical_billing/respiratory_care_downloads.csv
+medical_documents/clinical_billing/respiratory_care/
+
+# Security findings analysis
+CFN_NAG_FINDINGS.md
+
+# Repolinter results
+repolinter-results.txt

@@ -1,0 +1,548 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: "Healthcare AI Agents with Knowledge Base, OpenSearch, S3 Vectors, and AgentCore"
+
+Mappings:
+  RegionMap:
+    us-east-1:
+      AssetsBucket: "ws-assets-prod-iad-r-iad-ed304a55c2ca1aee"
+    us-west-2:
+      AssetsBucket: "ws-assets-prod-iad-r-pdx-f3b3f9f1a7d6a3d0"
+
+Parameters:
+  OpenSearchCollectionName:
+    Type: String
+    Default: "acr-guidelines-vectors"
+  
+  OpenSearchIndexName:
+    Type: String
+    Default: "acr-guidelines-index"
+
+Resources:
+  # S3 Bucket for ACR Guidelines
+  ACRGuidelinesBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "acr-guidelines-kb-${AWS::AccountId}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LoggingConfiguration:
+        DestinationBucketName: !Ref ACRGuidelinesLogBucket
+        LogFilePrefix: access-logs/
+
+  # S3 Bucket for Access Logs
+  ACRGuidelinesLogBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "acr-guidelines-logs-${AWS::AccountId}"
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      LifecycleConfiguration:
+        Rules:
+          - Id: DeleteOldLogs
+            Status: Enabled
+            ExpirationInDays: 90
+
+  # S3 Bucket Policy for Log Bucket to enforce SSL
+  ACRGuidelinesLogBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ACRGuidelinesLogBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ACRGuidelinesLogBucket.Arn
+              - !Sub "${ACRGuidelinesLogBucket.Arn}/*"
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+  # S3 Bucket Policy to enforce SSL
+  ACRGuidelinesBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ACRGuidelinesBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt ACRGuidelinesBucket.Arn
+              - !Sub "${ACRGuidelinesBucket.Arn}/*"
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+  # DLQ for S3 Cleanup Lambda
+  S3CleanupLambdaDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-s3-cleanup-dlq"
+      MessageRetentionPeriod: 1209600
+      KmsMasterKeyId: alias/aws/sqs
+
+  S3CleanupLambdaDLQPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref S3CleanupLambdaDLQ
+      PolicyDocument:
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 'sqs:*'
+            Resource: !GetAtt S3CleanupLambdaDLQ.Arn
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+  # Lambda Role for S3 Cleanup
+  S3CleanupLambdaRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "S3 bucket object wildcards required for deleting all objects during cleanup. SQS resource is specific to DLQ."
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CloudWatchLogsPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/*"
+        - PolicyName: S3CleanupPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - s3:ListBucket
+                  - s3:ListBucketVersions
+                Resource:
+                  - !GetAtt ACRGuidelinesBucket.Arn
+                  - !GetAtt ACRGuidelinesLogBucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:DeleteObject
+                  - s3:DeleteObjectVersion
+                Resource:
+                  - !Sub "${ACRGuidelinesBucket.Arn}/*"
+                  - !Sub "${ACRGuidelinesLogBucket.Arn}/*"
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !GetAtt S3CleanupLambdaDLQ.Arn
+
+  # Lambda to empty S3 bucket on deletion
+  S3CleanupLambda:
+    Type: AWS::Lambda::Function
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_117
+            comment: "Lambda does not require VPC access - only interacts with S3 and CloudFormation"
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-L1
+            reason: "Python 3.13 is the latest runtime version"
+    Properties:
+      Runtime: python3.13
+      Handler: index.handler
+      Role: !GetAtt S3CleanupLambdaRole.Arn
+      Timeout: 300
+      ReservedConcurrentExecutions: 1
+      DeadLetterConfig:
+        TargetArn: !GetAtt S3CleanupLambdaDLQ.Arn
+      Code:
+        ZipFile: |
+          import boto3
+          import cfnresponse
+          
+          s3 = boto3.resource('s3')
+          
+          def handler(event, context):
+              try:
+                  bucket_name = event['ResourceProperties']['BucketName']
+                  
+                  if event['RequestType'] == 'Delete':
+                      bucket = s3.Bucket(bucket_name)
+                      bucket.object_versions.all().delete()
+                      
+                  cfnresponse.send(event, context, cfnresponse.SUCCESS, {})
+              except Exception as e:
+                  print(f"Error: {e}")
+                  cfnresponse.send(event, context, cfnresponse.FAILED, {})
+
+  # Custom resource to trigger cleanup
+  EmptyBucketOnDelete:
+    Type: Custom::EmptyBucket
+    Properties:
+      ServiceToken: !GetAtt S3CleanupLambda.Arn
+      BucketName: !Ref ACRGuidelinesBucket
+
+  # Custom resource to cleanup log bucket
+  EmptyLogBucketOnDelete:
+    Type: Custom::EmptyBucket
+    Properties:
+      ServiceToken: !GetAtt S3CleanupLambda.Arn
+      BucketName: !Ref ACRGuidelinesLogBucket
+
+  # OpenSearch Encryption Policy
+  EncryptionPolicy:
+    Type: AWS::OpenSearchServerless::SecurityPolicy
+    Properties:
+      Name: acr-kb-encryption-infra
+      Type: encryption
+      Policy: !Sub |
+        {"Rules":[{"ResourceType":"collection","Resource":["collection/${OpenSearchCollectionName}"]}],"AWSOwnedKey":true}
+
+  # OpenSearch Network Policy
+  NetworkPolicy:
+    Type: AWS::OpenSearchServerless::SecurityPolicy
+    Properties:
+      Name: acr-kb-network-infra
+      Type: network
+      Policy: !Sub |
+        [{"Rules":[{"ResourceType":"collection","Resource":["collection/${OpenSearchCollectionName}"]}],"AllowFromPublic":true}]
+
+  # KMS Key for Lambda environment variable encryption
+  LambdaKMSKey:
+    Type: AWS::KMS::Key
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "KMS key policy requires wildcard for root account full access and Lambda service principal access"
+    Properties:
+      Description: KMS key for Lambda environment variable encryption
+      EnableKeyRotation: true
+      KeyPolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: Enable IAM User Permissions
+            Effect: Allow
+            Principal:
+              AWS: !Sub "arn:aws:iam::${AWS::AccountId}:root"
+            Action: 'kms:*'
+            Resource: '*'
+          - Sid: Allow Lambda to use the key
+            Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action:
+              - 'kms:Decrypt'
+              - 'kms:DescribeKey'
+            Resource: '*'
+
+  LambdaKMSKeyAlias:
+    Type: AWS::KMS::Alias
+    Properties:
+      AliasName: !Sub "alias/${AWS::StackName}-lambda-env-key"
+      TargetKeyId: !Ref LambdaKMSKey
+
+  # DLQ for Index Creation Lambda
+  IndexCreationLambdaDLQ:
+    Type: AWS::SQS::Queue
+    Properties:
+      QueueName: !Sub "${AWS::StackName}-index-creation-dlq"
+      MessageRetentionPeriod: 1209600
+      KmsMasterKeyId: alias/aws/sqs
+
+  IndexCreationLambdaDLQPolicy:
+    Type: AWS::SQS::QueuePolicy
+    Properties:
+      Queues:
+        - !Ref IndexCreationLambdaDLQ
+      PolicyDocument:
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 'sqs:*'
+            Resource: !GetAtt IndexCreationLambdaDLQ.Arn
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+  # Lambda Role for Index Creation
+  IndexCreationLambdaRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "OpenSearch Serverless requires wildcard for collection access. CloudWatch Logs requires wildcard for log stream creation."
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CloudWatchLogsPolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/*"
+        - PolicyName: OpenSearchAccess
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: aoss:APIAccessAll
+                Resource: !Sub "arn:aws:aoss:${AWS::Region}:${AWS::AccountId}:collection/*"
+              - Effect: Allow
+                Action:
+                  - sqs:SendMessage
+                Resource: !GetAtt IndexCreationLambdaDLQ.Arn
+              - Effect: Allow
+                Action:
+                  - kms:Decrypt
+                  - kms:DescribeKey
+                Resource: !GetAtt LambdaKMSKey.Arn
+
+  # Knowledge Base Role
+  KnowledgeBaseRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "S3 bucket object wildcard required for reading all guideline documents. OpenSearch collection wildcard required for vector search operations."
+    Properties:
+      RoleName: AmazonBedrockExecutionRoleForKnowledgeBase_ACR
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: bedrock.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: KnowledgeBasePolicy
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: bedrock:InvokeModel
+                Resource:
+                  - !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/amazon.titan-embed-text-v2:0"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0"
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                Resource:
+                  - !Sub "${ACRGuidelinesBucket.Arn}/*"
+              - Effect: Allow
+                Action:
+                  - s3:ListBucket
+                Resource:
+                  - !GetAtt ACRGuidelinesBucket.Arn
+              - Effect: Allow
+                Action: aoss:APIAccessAll
+                Resource: !Sub "arn:aws:aoss:${AWS::Region}:${AWS::AccountId}:collection/*"
+
+  # Data Access Policy
+  DataAccessPolicy:
+    Type: AWS::OpenSearchServerless::AccessPolicy
+    DependsOn:
+      - KnowledgeBaseRole
+      - IndexCreationLambdaRole
+    Properties:
+      Name: acr-kb-data-infra
+      Type: data
+      Policy: !Sub |
+        [{"Rules":[{"ResourceType":"collection","Resource":["collection/${OpenSearchCollectionName}"],"Permission":["aoss:CreateCollectionItems","aoss:DeleteCollectionItems","aoss:UpdateCollectionItems","aoss:DescribeCollectionItems"]},{"ResourceType":"index","Resource":["index/${OpenSearchCollectionName}/*"],"Permission":["aoss:CreateIndex","aoss:DeleteIndex","aoss:UpdateIndex","aoss:DescribeIndex","aoss:ReadDocument","aoss:WriteDocument"]}],"Principal":["${IndexCreationLambdaRole.Arn}","${KnowledgeBaseRole.Arn}"]}]
+
+  # OpenSearch Collection
+  OpenSearchCollection:
+    Type: AWS::OpenSearchServerless::Collection
+    DependsOn:
+      - EncryptionPolicy
+      - NetworkPolicy
+      - DataAccessPolicy
+    Properties:
+      Name: !Ref OpenSearchCollectionName
+      Type: VECTORSEARCH
+
+  # Lambda Layer with dependencies
+  LambdaLayer:
+    Type: AWS::Lambda::LayerVersion
+    Properties:
+      LayerName: healthcare-kb-lambda-layer
+      Description: Dependencies for Knowledge Base Lambda functions
+      Content:
+        S3Bucket: !FindInMap [RegionMap, !Ref 'AWS::Region', AssetsBucket]
+        S3Key: c64e3606-ab68-4521-81ea-b2eb36c993b9/cfn-assets/lambda-layer.zip
+      CompatibleRuntimes:
+        - python3.11
+
+  # Lambda for Index Creation
+  IndexCreationLambda:
+    Type: AWS::Lambda::Function
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_117
+            comment: "Lambda does not require VPC access - only interacts with OpenSearch Serverless via public endpoint"
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-L1
+            reason: "Python 3.13 is the latest runtime version"
+    Properties:
+      Runtime: python3.13
+      Handler: index.lambda_handler
+      Role: !GetAtt IndexCreationLambdaRole.Arn
+      Timeout: 600
+      ReservedConcurrentExecutions: 5
+      DeadLetterConfig:
+        TargetArn: !GetAtt IndexCreationLambdaDLQ.Arn
+      KmsKeyArn: !GetAtt LambdaKMSKey.Arn
+      Layers:
+        - !Ref LambdaLayer
+      Code:
+        S3Bucket: !FindInMap [RegionMap, !Ref 'AWS::Region', AssetsBucket]
+        S3Key: c64e3606-ab68-4521-81ea-b2eb36c993b9/cfn-assets/lambda-functions/create-vector-index.zip
+      Environment:
+        Variables:
+          AOSS_HOST: !GetAtt OpenSearchCollection.CollectionEndpoint
+          AOSS_INDEX_NAME: !Ref OpenSearchIndexName
+
+  # Create Index Custom Resource
+  CreateIndex:
+    Type: Custom::CreateOpenSearchIndex
+    DependsOn: OpenSearchCollection
+    Properties:
+      ServiceToken: !GetAtt IndexCreationLambda.Arn
+      AOSSHost: !GetAtt OpenSearchCollection.CollectionEndpoint
+      AOSSIndexName: !Ref OpenSearchIndexName
+      ServiceTimeout: 180
+
+  # AgentCore Role
+  HealthcareAgentCoreRole:
+    Type: AWS::IAM::Role
+    Metadata:
+      cdk_nag:
+        rules_to_suppress:
+          - id: AwsSolutions-IAM5
+            reason: "Bedrock foundation model wildcard required for multi-model access. S3 Vectors wildcard required for querying multiple indexes. Knowledge base wildcard required for runtime access."
+    Properties:
+      RoleName: !Sub "HealthcareAgentCoreRuntime-${AWS::StackName}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: bedrock-agentcore.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: CloudWatchLogsPolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogGroup
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                  - logs:DescribeLogGroups
+                  - logs:DescribeLogStreams
+                Resource: !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock/*"
+        - PolicyName: AgentCorePolicy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - bedrock:InvokeModel
+                  - bedrock:InvokeModelWithResponseStream
+                  - bedrock:Retrieve
+                  - bedrock:RetrieveAndGenerate
+                Resource:
+                  - "arn:aws:bedrock:*::foundation-model/*"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:inference-profile/*"
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:knowledge-base/*"
+              - Effect: Allow
+                Action:
+                  - s3vectors:QueryVectors
+                  - s3vectors:GetVectors
+                Resource:
+                  - !Sub "arn:aws:s3vectors:${AWS::Region}:${AWS::AccountId}:bucket/*/index/*"
+              - Effect: Allow
+                Action:
+                  - bedrock-agent-runtime:Retrieve
+                Resource:
+                  - !Sub "arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:knowledge-base/*"
+
+Outputs:
+  HealthcareAgentCoreRoleArn:
+    Description: "ARN of the Healthcare AgentCore Runtime Role"
+    Value: !GetAtt HealthcareAgentCoreRole.Arn
+    Export:
+      Name: !Sub "${AWS::StackName}-HealthcareAgentCoreRoleArn"
+  
+  HealthcareAgentCoreRoleName:
+    Description: "Name of the Healthcare AgentCore Runtime Role"
+    Value: !Ref HealthcareAgentCoreRole
+    Export:
+      Name: !Sub "${AWS::StackName}-HealthcareAgentCoreRoleName"
+  
+  OpenSearchCollectionEndpoint:
+    Description: "OpenSearch Collection Endpoint"
+    Value: !GetAtt OpenSearchCollection.CollectionEndpoint
+  
+  OpenSearchCollectionArn:
+    Description: "OpenSearch Collection ARN"
+    Value: !GetAtt OpenSearchCollection.Arn
+  
+  ACRGuidelinesBucketName:
+    Description: "S3 Bucket for ACR Guidelines"
+    Value: !Ref ACRGuidelinesBucket
+  
+  KnowledgeBaseRoleArn:
+    Description: "Knowledge Base IAM Role ARN"
+    Value: !GetAtt KnowledgeBaseRole.Arn
