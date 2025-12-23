@@ -10,7 +10,9 @@ sts_client = boto3.client('sts')
 account_id = sts_client.get_caller_identity()['Account']
 region = boto3.Session().region_name or os.environ.get('AWS_DEFAULT_REGION', 'us-east-1')
 
-# Initialize AWS clients
+# S3 Vectors configuration
+FHIR_VECTOR_BUCKET = os.environ.get('FHIR_VECTOR_BUCKET', 'medical-fhir-data-bucket')
+FHIR_VECTOR_INDEX = os.environ.get('FHIR_VECTOR_INDEX', 'fhir-data-index')
 bedrock_client = boto3.client('bedrock-runtime', region_name=region)
 s3_vectors_client = boto3.client('s3vectors', region_name=region)
 
@@ -65,8 +67,8 @@ def find_similar_patients(patient_query: str) -> str:
         
         # Query S3 Vectors
         response = s3_vectors_client.query_vectors(
-            vectorBucketName='medical-fhir-data-bucket',
-            indexName='fhir-data-index',
+            vectorBucketName=FHIR_VECTOR_BUCKET,
+            indexName=FHIR_VECTOR_INDEX,
             queryVector={"float32": query_embedding},
             topK=5,
             returnMetadata=True,

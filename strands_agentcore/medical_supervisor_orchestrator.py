@@ -7,7 +7,7 @@ from strands.models import BedrockModel
 # Import agent tools and instructions
 from .medical_billing_agent import medical_billing_agent_instruction, medical_billing_agent_tools, query_medical_billing, calculate_supply_costs, check_authorization_requirements
 from .patient_similarity_agent import patient_similarity_agent_instruction, patient_similarity_agent_tools, find_similar_patients
-from .clinical_decision_agent import clinical_decision_agent_instruction, clinical_decision_agent_tools, search_medical_guidelines, find_relevant_cases
+from .acr_guidelines_agent import acr_guidelines_agent_instruction, acr_guidelines_agent_tools, search_medical_guidelines, validate_radiology_report
 
 # Lazy initialization globals
 _bedrock_model = None
@@ -90,28 +90,28 @@ def patient_similarity_agent(query: str) -> str:
         raise
 
 @tool
-def clinical_decision_support_agent(query: str) -> str:
+def acr_guidelines_agent(query: str) -> str:
     """
-    Provide clinical decision support using medical knowledge base with Strands framework
+    Search ACR guidelines and validate radiology reports using Strands framework
     
     Args:
-        query: Clinical scenario or medical question
+        query: Clinical scenario, imaging question, or radiology report to validate
     
     Returns:
-        Evidence-based clinical recommendations
+        ACR guideline recommendations and radiology report validation
     """
     try:
-        decision_agent = Agent(
+        guidelines_agent = Agent(
             model=_get_bedrock_model(),
-            tools=[search_medical_guidelines, find_relevant_cases],
-            system_prompt=clinical_decision_agent_instruction
+            tools=[search_medical_guidelines, validate_radiology_report],
+            system_prompt=acr_guidelines_agent_instruction
         )
-        response = decision_agent(query)
-        print("Clinical Decision Support Agent Response:")
+        response = guidelines_agent(query)
+        print("ACR Guidelines Agent Response:")
         print(response)
         return response
     except Exception as e:
-        print(f"Error in clinical decision support agent: {e}")
+        print(f"Error in ACR guidelines agent: {e}")
         raise
 
 # Define medical supervisor agent configuration
@@ -122,12 +122,12 @@ agent_instruction = """You are a medical AI supervisor that coordinates speciali
 You have access to three specialized agents:
 1. medical_billing_agent - Provides CPT codes, fees, and coverage for medical supplies
 2. patient_similarity_agent - Finds similar patients using FHIR data
-3. clinical_decision_support_agent - Provides evidence-based clinical recommendations
+3. acr_guidelines_agent - Searches ACR guidelines and validates radiology reports
 
 DELEGATION RULES:
 - For billing questions, supply costs, CPT codes: Use medical_billing_agent
 - For finding similar patients or case studies: Use patient_similarity_agent  
-- For clinical guidelines and treatment protocols: Use clinical_decision_support_agent
+- For ACR guidelines, imaging protocols, radiology report validation: Use acr_guidelines_agent
 - For comprehensive care (like COPD patient onboarding): Use multiple agents
 
 RESPONSE FORMAT:
@@ -138,10 +138,11 @@ RESPONSE FORMAT:
 5. Flag prior authorization requirements
 
 SAMPLE WORKFLOWS:
-- "I was diagnosed with COPD, what will I need?" → Use clinical_decision_support_agent + medical_billing_agent
+- "I was diagnosed with COPD, what will I need?" → Use acr_guidelines_agent + medical_billing_agent
 - "What supplies are covered for oxygen therapy?" → Use medical_billing_agent
 - "Find patients similar to mine" → Use patient_similarity_agent
-- "What are treatment guidelines for sleep apnea?" → Use clinical_decision_support_agent
+- "What are ACR guidelines for chest imaging?" → Use acr_guidelines_agent
+- "Validate this radiology report" → Use acr_guidelines_agent
 
 Always emphasize that results require professional medical judgment and proper clinical documentation.
 """
@@ -153,7 +154,7 @@ try:
         system_prompt=agent_instruction,
         callback_handler=None,
         # Associate specialized medical agents as tools
-        tools=[medical_billing_agent, patient_similarity_agent, clinical_decision_support_agent]
+        tools=[medical_billing_agent, patient_similarity_agent, acr_guidelines_agent]
     )
     print(f"Successfully created medical supervisor agent: {agent_name}")
 except Exception as e:

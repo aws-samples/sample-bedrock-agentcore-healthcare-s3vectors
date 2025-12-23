@@ -65,7 +65,7 @@ def display_header():
         """
         <div class="main-header">
             <h1>🏥 Medical Strands AgentCore Knowledge Base</h1>
-            <p>Multi-agent AI system for clinical decision support using ACR Guidelines and FHIR Patient Data</p>
+            <p>Multi-agent AI system for ACR guidelines and medical decision support using FHIR Patient Data</p>
         </div>
         """,
         unsafe_allow_html=True
@@ -88,10 +88,10 @@ def display_sidebar():
         # Agent capabilities
         st.markdown("### 🎯 Agent Capabilities")
         st.markdown("""
-        **🏥 Clinical Decision Support**
+        **🏥 ACR Guidelines Agent**
         - ACR guideline compliance & radiology validation
         - Evidence-based recommendations
-        - Multi-source medical insights
+        - Medical imaging protocols
         
         **👥 Patient Similarity**
         - FHIR data analysis
@@ -133,7 +133,7 @@ def display_sidebar():
         st.markdown("### 💡 Sample Queries")
         
         sample_queries = {
-            "🏥 Clinical Decision": """What are the ACR appropriateness criteria for routine chest X-ray on hospital admission for patients without cardiopulmonary symptoms?""",
+            "🏥 ACR Guidelines": """What are the ACR appropriateness criteria for routine chest X-ray on hospital admission for patients without cardiopulmonary symptoms?""",
             
             "👥 Patient Similarity": """Find similar patients to a 65-year-old male with diabetes type 2, hypertension, and recent MI on metformin and lisinopril.""",
             
@@ -185,7 +185,7 @@ def display_chat_interface():
         st.rerun()
     
     # Chat input
-    if prompt := st.chat_input("Ask about radiology validation, patient similarity, or clinical decisions..."):
+    if prompt := st.chat_input("Ask about ACR guidelines, radiology validation, patient similarity, or medical billing..."):
         # Add user message
         st.session_state.messages.append({"role": "user", "content": prompt})
         with st.chat_message("user", avatar=HUMAN_AVATAR):
@@ -209,7 +209,7 @@ def main():
     
     # Main content area
     st.markdown("### 💬 Medical AI Assistant")
-    st.markdown("Ask questions about radiology validation, patient similarity, or clinical decision support. The system will automatically coordinate the appropriate specialized agents.")
+    st.markdown("Ask questions about ACR guidelines, radiology validation, patient similarity, or medical billing. The system will automatically coordinate the appropriate specialized agents.")
     
     display_chat_interface()
     

@@ -17,14 +17,13 @@ This solution uses Amazon Bedrock AgentCore to orchestrate multiple specialized 
 
 **Medical Supervisor Orchestrator**
 - Implements "Agents as Tools" pattern for coordination
-- Routes queries to specialized agents: `clinical_decision_support_agent`, `patient_similarity_agent`, `medical_billing_agent`
+- Routes queries to specialized agents: `acr_guidelines_agent`, `patient_similarity_agent`, `medical_billing_agent`
 - Synthesizes responses from multiple data sources
 
-**Clinical Decision Agent**
-- Tools: `search_medical_guidelines`, `find_relevant_cases`, `validate_radiology_report`
-- Searches ACR guidelines and validates radiology reports
-- Finds relevant patient cases using S3 Vectors similarity search
-- Data sources: ACR guidelines, FHIR patient records
+**ACR Guidelines Agent**
+- Tools: `search_medical_guidelines`, `validate_radiology_report`
+- Searches ACR guidelines and validates radiology reports against ACR standards
+- Data sources: ACR guidelines knowledge base
 
 **Patient Similarity Agent**
 - Tools: `find_similar_patients`
@@ -182,6 +181,10 @@ python vector_pipeline/generate_billing_embeddings.py --category respiratory_car
 python vector_pipeline/ingest_medical_billing_vectors.py --category respiratory_care
 ```
 
+**Note**: The above scripts create S3 Vector buckets and indexes with the default names:
+- FHIR data: `medical-fhir-data-bucket` / `fhir-data-index`
+- Billing data: `medical-respiratory-billing-bucket` / `respiratory-billing-index`
+
 **Stage 3: Ingest ACR Guidelines**
 
 Upload ACR PDFs and create Knowledge Base:
@@ -200,7 +203,27 @@ This will:
 3. Configure S3 data source with foundation model parsing (BDA)
 4. Start ingestion job and wait for completion
 
-**Stage 4: AgentCore Runtime**
+**Stage 4: Configure Data Source Environment Variables**
+
+After creating the Knowledge Base and S3 Vector indexes, configure the environment variables for the agents:
+
+```bash
+# Get Knowledge Base ID (from setup_knowledge_base.py output or list available KBs)
+export KNOWLEDGE_BASE_ID=$(aws bedrock-agent list-knowledge-bases --region us-east-1 --query 'knowledgeBaseSummaries[?contains(name, `acr-guidelines`)].knowledgeBaseId' --output text)
+
+# Configure S3 Vector data sources (these should match your created buckets and indexes)
+export FHIR_VECTOR_BUCKET=medical-fhir-data-bucket
+export FHIR_VECTOR_INDEX=fhir-data-index
+export BILLING_VECTOR_BUCKET=medical-respiratory-billing-bucket  
+export BILLING_VECTOR_INDEX=respiratory-billing-index
+
+# Verify configuration
+echo "Knowledge Base ID: $KNOWLEDGE_BASE_ID"
+echo "FHIR Vector Bucket: $FHIR_VECTOR_BUCKET"
+echo "Billing Vector Bucket: $BILLING_VECTOR_BUCKET"
+```
+
+**Stage 5: AgentCore Runtime**
 
 Run `./deploy.sh` to:
 1. Extract IAM role ARN from CloudFormation
@@ -225,7 +248,7 @@ agentcore invoke '{"prompt": "Find similar patients for a 65-year-old male with 
 agentcore invoke '{"prompt": "Recommend imaging protocol for pediatric respiratory symptoms"}'
 ```
 
-**Stage 5: User Interface**
+**Stage 6: User Interface**
 
 The Streamlit web application supports two deployment modes:
 
@@ -234,8 +257,13 @@ The Streamlit web application supports two deployment modes:
 Run agents locally using the Strands framework:
 
 ```bash
-# Set local mode
+# Set local mode and configure data sources
 export AGENT_MODE=local
+export KNOWLEDGE_BASE_ID=<your-knowledge-base-id>
+export FHIR_VECTOR_BUCKET=medical-fhir-data-bucket
+export FHIR_VECTOR_INDEX=fhir-data-index
+export BILLING_VECTOR_BUCKET=medical-respiratory-billing-bucket
+export BILLING_VECTOR_INDEX=respiratory-billing-index
 
 # Launch Streamlit app
 cd streamlit_app
@@ -276,8 +304,8 @@ Access at: `http://localhost:8501/`
 **Query**: "What are the ACR appropriateness criteria for routine chest X-ray on hospital admission for patients without cardiopulmonary symptoms?"
 
 **Agent Response Flow**:
-1. Medical Supervisor routes query to Clinical Decision Agent
-2. Clinical Decision Agent searches ACR guidelines using Knowledge Base
+1. Medical Supervisor routes query to ACR Guidelines Agent
+2. ACR Guidelines Agent searches ACR guidelines using Knowledge Base
 3. Returns evidence-based imaging protocol recommendations
 
 **Expected Output**: ACR guideline recommendations indicating routine chest X-rays are usually not appropriate for asymptomatic patients on admission
@@ -310,7 +338,7 @@ Access at: `http://localhost:8501/`
 
 **Agent Response Flow**:
 1. Medical Supervisor coordinates multiple agents
-2. Clinical Decision Agent retrieves COPD treatment guidelines
+2. ACR Guidelines Agent retrieves COPD treatment guidelines
 3. Medical Billing Agent calculates supply costs (nebulizer, oxygen, medications)
 4. Medical Supervisor synthesizes comprehensive response with clinical recommendations and cost breakdown
 

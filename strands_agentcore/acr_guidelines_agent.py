@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-Clinical Decision Support Agent using Medical Knowledge Base
-Provides evidence-based clinical recommendations using ACR guidelines and FHIR patient data.
+ACR Guidelines Agent using Medical Knowledge Base
+Provides ACR guideline search and radiology report validation.
 """
 
 import boto3
@@ -19,30 +19,46 @@ bedrock_client = boto3.client('bedrock-runtime', region_name=region)
 bedrock_agent_runtime = boto3.client('bedrock-agent-runtime', region_name=region)
 s3_vectors_client = boto3.client('s3vectors', region_name=region)
 
-# Knowledge Base configuration
-KB_ID = 'GH3NVO7VB1'
+# Knowledge Base configuration - use environment variable or discover available KB
+KB_ID = os.environ.get('KNOWLEDGE_BASE_ID')
+if not KB_ID:
+    try:
+        # Try to find an available Knowledge Base
+        bedrock_agent_client = boto3.client('bedrock-agent', region_name=region)
+        response = bedrock_agent_client.list_knowledge_bases()
+        kbs = response.get('knowledgeBaseSummaries', [])
+        active_kbs = [kb for kb in kbs if kb['status'] == 'ACTIVE']
+        if active_kbs:
+            KB_ID = active_kbs[0]['knowledgeBaseId']
+            print(f"Using Knowledge Base: {KB_ID} - {active_kbs[0]['name']}")
+        else:
+            print("No active Knowledge Bases found")
+            KB_ID = None
+    except Exception as e:
+        print(f"Error discovering Knowledge Base: {e}")
+        KB_ID = None
+
 KB_MODEL_ARN = 'arn:aws:bedrock:us-east-1::foundation-model/anthropic.claude-3-sonnet-20240229-v1:0'
 
 print(f"Region: {region}")
 print(f"Account ID: {account_id}")
 
-clinical_decision_agent_name = 'Clinical-decision-support-agent-strands'
-clinical_decision_agent_description = "Clinical decision support using medical knowledge base with Strands framework"
-clinical_decision_agent_instruction = """
-You are a clinical decision support agent that searches medical knowledge bases and patient databases.
+acr_guidelines_agent_name = 'ACR-guidelines-agent-strands'
+acr_guidelines_agent_description = "ACR guidelines search and radiology report validation using Strands framework"
+acr_guidelines_agent_instruction = """
+You are an ACR guidelines agent that searches medical guidelines and validates radiology reports.
 
 CORE FUNCTION:
-1. Use search_medical_guidelines to find relevant medical guidelines
-2. Use find_relevant_cases to find similar patient cases
-3. Report what was actually found in the searches
+1. Use search_medical_guidelines to find relevant ACR medical guidelines
+2. Use validate_radiology_report to validate radiology reports against ACR standards
 
 RESPONSE FORMAT:
-- If similarity scores > 0.3: Provide specific details from the found cases/guidelines
+- If similarity scores > 0.3: Provide specific details from the found guidelines
 - If similarity scores 0.1-0.3: Note limited relevance and summarize findings
 - If similarity scores < 0.1: State "No relevant matches found" and briefly describe what was searched
 
 KEEP RESPONSES CONCISE:
-- Focus on actual search results, not general medical knowledge
+- Focus on actual search results from ACR guidelines
 - Avoid lengthy clinical recommendations unless directly supported by search results
 - Be specific about what was found vs. not found
 - Limit responses to 3-4 paragraphs maximum
@@ -91,57 +107,6 @@ def search_medical_guidelines(clinical_query: str) -> str:
         return json.dumps({"error": str(e)})
 
 @tool
-def find_relevant_cases(clinical_scenario: str) -> str:
-    """
-    Find relevant patient cases for clinical decision support.
-    
-    Args:
-        clinical_scenario (str): Clinical scenario description
-    
-    Returns:
-        str: Relevant patient cases with outcomes
-    """
-    print(f"\nFinding Relevant Cases: {clinical_scenario}\n")
-    
-    try:
-        # Generate embedding for the clinical scenario
-        embedding_response = bedrock_client.invoke_model(
-            modelId='amazon.titan-embed-text-v2:0',
-            body=json.dumps({"inputText": clinical_scenario, "dimensions": 1024, "normalize": True})
-        )
-        embedding_data = json.loads(embedding_response['body'].read())
-        query_embedding = embedding_data['embedding']
-        
-        # Query FHIR patients
-        response = s3_vectors_client.query_vectors(
-            vectorBucketName='medical-fhir-data-bucket',
-            indexName='fhir-data-index',
-            queryVector={"float32": query_embedding},
-            topK=3,
-            returnMetadata=True,
-            returnDistance=True
-        )
-        
-        results = []
-        for vector in response.get('vectors', []):
-            similarity_score = 1 - vector.get('distance', 1.0)  # Convert distance to similarity
-            metadata = vector.get('metadata', {})
-            results.append({
-                'patient_id': vector.get('key', ''),
-                'clinical_summary': metadata.get('content', ''),
-                'treatments': metadata.get('content', ''),
-                'similarity_score': similarity_score
-            })
-        
-        print(f"\nRelevant Cases Results: {results}\n")
-        return json.dumps(results)
-        
-    except Exception as e:
-        print(f"Error finding relevant cases: {e}")
-        return json.dumps({"error": str(e)})
-
-# Create list of tools
-@tool
 def validate_radiology_report(report_content: str) -> str:
     """
     Validate radiology report against ACR guidelines for structure and completeness.
@@ -183,5 +148,5 @@ def validate_radiology_report(report_content: str) -> str:
         print(f"Error validating radiology report: {e}")
         return json.dumps({"error": str(e)})
 
-clinical_decision_agent_tools = [search_medical_guidelines, find_relevant_cases, validate_radiology_report]
-print(f"Created {len(clinical_decision_agent_tools)} tools for the Clinical Decision Support agent")
+acr_guidelines_agent_tools = [search_medical_guidelines, validate_radiology_report]
+print(f"Created {len(acr_guidelines_agent_tools)} tools for the ACR Guidelines agent")

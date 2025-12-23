@@ -10,6 +10,10 @@ sts_client = boto3.client('sts')
 account_id = sts_client.get_caller_identity()['Account']
 region = boto3.Session().region_name or os.environ.get('AWS_DEFAULT_REGION', 'us-east-1')
 
+# S3 Vectors configuration
+BILLING_VECTOR_BUCKET = os.environ.get('BILLING_VECTOR_BUCKET', 'medical-respiratory-billing-bucket')
+BILLING_VECTOR_INDEX = os.environ.get('BILLING_VECTOR_INDEX', 'respiratory-billing-index')
+
 # Initialize AWS clients
 bedrock_client = boto3.client('bedrock-runtime', region_name=region)
 s3_vectors_client = boto3.client('s3vectors', region_name=region)
@@ -75,8 +79,8 @@ def query_medical_billing(billing_query: str) -> str:
         
         # Query S3 Vectors for respiratory billing data
         response = s3_vectors_client.query_vectors(
-            vectorBucketName='medical-respiratory-billing-bucket',
-            indexName='respiratory-billing-index',
+            vectorBucketName=BILLING_VECTOR_BUCKET,
+            indexName=BILLING_VECTOR_INDEX,
             queryVector={"float32": query_embedding},
             topK=10,
             returnMetadata=True,
@@ -136,8 +140,8 @@ def calculate_supply_costs(patient_needs: str) -> str:
         
         # Query for medical supplies
         response = s3_vectors_client.query_vectors(
-            vectorBucketName='medical-respiratory-billing-bucket',
-            indexName='respiratory-billing-index',
+            vectorBucketName=BILLING_VECTOR_BUCKET,
+            indexName=BILLING_VECTOR_INDEX,
             queryVector={"float32": query_embedding},
             topK=15,
             returnMetadata=True,
@@ -193,8 +197,8 @@ def check_authorization_requirements(supply_list: str) -> str:
         
         # Query for supplies with prior auth requirements
         response = s3_vectors_client.query_vectors(
-            vectorBucketName='medical-respiratory-billing-bucket',
-            indexName='respiratory-billing-index',
+            vectorBucketName=BILLING_VECTOR_BUCKET,
+            indexName=BILLING_VECTOR_INDEX,
             queryVector={"float32": query_embedding},
             topK=20,
             returnMetadata=True,
