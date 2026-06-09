@@ -2,6 +2,7 @@ strands-agents
 strands-agents-tools
 bedrock-agentcore
 bedrock-agentcore-starter-toolkit
+bedrock-agentcore[strands-agents]
 boto3
 fastapi
 uvicorn
