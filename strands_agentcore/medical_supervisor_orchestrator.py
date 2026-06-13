@@ -37,6 +37,9 @@ from .acr_guidelines_agent import (
 )
 from .memory_manager import create_memory_session_manager
 
+# Code Interpreter for billing calculations
+from tools.code_interpreter.billing_tools import execute_billing_calculation
+
 logger = logging.getLogger(__name__)
 
 # Lazy initialization globals
@@ -88,7 +91,12 @@ def medical_billing_agent(query: str) -> str:
     try:
         billing_agent = Agent(
             model=_get_bedrock_model(),
-            tools=[query_medical_billing, calculate_supply_costs, check_authorization_requirements],
+            tools=[
+                query_medical_billing,
+                calculate_supply_costs,
+                check_authorization_requirements,
+                execute_billing_calculation,
+            ],
             system_prompt=medical_billing_agent_instruction,
         )
         response = billing_agent(query)
