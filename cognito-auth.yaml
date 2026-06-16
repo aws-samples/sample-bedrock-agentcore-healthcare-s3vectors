@@ -1,0 +1,171 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Healthcare AI Agents - Cognito Authentication Stack.
+  Creates a User Pool with healthcare-specific roles for clinician authentication.
+
+Parameters:
+  ProjectName:
+    Type: String
+    Default: healthcare-ai-agents
+    Description: Project name used for resource naming
+
+Resources:
+  # ============================================================================
+  # Cognito User Pool - Healthcare Clinician Authentication
+  # ============================================================================
+  HealthcareUserPool:
+    Type: AWS::Cognito::UserPool
+    Properties:
+      UserPoolName: !Sub "${ProjectName}-user-pool"
+      AutoVerifiedAttributes:
+        - email
+      UsernameAttributes:
+        - email
+      MfaConfiguration: "OFF"
+      AccountRecoverySetting:
+        RecoveryMechanisms:
+          - Name: verified_email
+            Priority: 1
+      Policies:
+        PasswordPolicy:
+          MinimumLength: 8
+          RequireUppercase: true
+          RequireLowercase: true
+          RequireNumbers: true
+          RequireSymbols: false
+      Schema:
+        - Name: email
+          AttributeDataType: String
+          Required: true
+          Mutable: true
+        - Name: role
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+          StringAttributeConstraints:
+            MinLength: "1"
+            MaxLength: "50"
+        - Name: department
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+          StringAttributeConstraints:
+            MinLength: "1"
+            MaxLength: "100"
+        - Name: facility_id
+          AttributeDataType: String
+          Required: false
+          Mutable: true
+          StringAttributeConstraints:
+            MinLength: "1"
+            MaxLength: "50"
+      UserPoolAddOns:
+        AdvancedSecurityMode: "OFF"
+
+  # ============================================================================
+  # User Pool Client - For Streamlit/React frontend
+  # ============================================================================
+  HealthcareUserPoolClient:
+    Type: AWS::Cognito::UserPoolClient
+    Properties:
+      ClientName: !Sub "${ProjectName}-app-client"
+      UserPoolId: !Ref HealthcareUserPool
+      GenerateSecret: false
+      ExplicitAuthFlows:
+        - ALLOW_USER_PASSWORD_AUTH
+        - ALLOW_REFRESH_TOKEN_AUTH
+        - ALLOW_USER_SRP_AUTH
+      SupportedIdentityProviders:
+        - COGNITO
+      AllowedOAuthFlows:
+        - code
+      AllowedOAuthScopes:
+        - openid
+        - email
+        - profile
+      AllowedOAuthFlowsUserPoolClient: true
+      CallbackURLs:
+        - http://localhost:8501  # Streamlit local
+        - http://localhost:3000  # React local
+      LogoutURLs:
+        - http://localhost:8501
+        - http://localhost:3000
+      PreventUserExistenceErrors: ENABLED
+      AccessTokenValidity: 1  # hours
+      IdTokenValidity: 1      # hours
+      RefreshTokenValidity: 30 # days
+      TokenValidityUnits:
+        AccessToken: hours
+        IdToken: hours
+        RefreshToken: days
+
+  # ============================================================================
+  # User Pool Domain - For hosted UI
+  # ============================================================================
+  HealthcareUserPoolDomain:
+    Type: AWS::Cognito::UserPoolDomain
+    Properties:
+      Domain: !Sub "${ProjectName}-${AWS::AccountId}"
+      UserPoolId: !Ref HealthcareUserPool
+
+  # ============================================================================
+  # User Groups - Healthcare Roles
+  # ============================================================================
+  RadiologistGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: radiologist
+      UserPoolId: !Ref HealthcareUserPool
+      Description: "Radiology specialists with ACR guideline and report validation access"
+
+  BillingSpecialistGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: billing_specialist
+      UserPoolId: !Ref HealthcareUserPool
+      Description: "Billing staff with CPT code, fee schedule, and prior auth access"
+
+  ClinicianGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: clinician
+      UserPoolId: !Ref HealthcareUserPool
+      Description: "General clinical staff (physicians, nurses, PAs) with guidelines and patient data access"
+
+  AdminGroup:
+    Type: AWS::Cognito::UserPoolGroup
+    Properties:
+      GroupName: admin
+      UserPoolId: !Ref HealthcareUserPool
+      Description: "System administrators with unrestricted tool access"
+
+Outputs:
+  UserPoolId:
+    Description: Cognito User Pool ID
+    Value: !Ref HealthcareUserPool
+    Export:
+      Name: !Sub "${ProjectName}-user-pool-id"
+
+  UserPoolArn:
+    Description: Cognito User Pool ARN
+    Value: !GetAtt HealthcareUserPool.Arn
+    Export:
+      Name: !Sub "${ProjectName}-user-pool-arn"
+
+  UserPoolClientId:
+    Description: App Client ID for frontend integration
+    Value: !Ref HealthcareUserPoolClient
+    Export:
+      Name: !Sub "${ProjectName}-user-pool-client-id"
+
+  UserPoolDomain:
+    Description: Cognito Hosted UI domain
+    Value: !Sub "https://${ProjectName}-${AWS::AccountId}.auth.${AWS::Region}.amazoncognito.com"
+    Export:
+      Name: !Sub "${ProjectName}-user-pool-domain"
+
+  CognitoIssuerUrl:
+    Description: Token issuer URL for JWT validation
+    Value: !Sub "https://cognito-idp.${AWS::Region}.amazonaws.com/${HealthcareUserPool}"
+    Export:
+      Name: !Sub "${ProjectName}-cognito-issuer"
