@@ -6,3 +6,6 @@ bedrock-agentcore[strands-agents]
 boto3
 fastapi
 uvicorn
+opentelemetry-api
+opentelemetry-sdk
+opentelemetry-exporter-otlp
