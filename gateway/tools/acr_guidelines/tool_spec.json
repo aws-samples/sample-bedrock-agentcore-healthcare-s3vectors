@@ -1,0 +1,30 @@
+[
+  {
+    "name": "search_medical_guidelines",
+    "description": "Search ACR medical guidelines using Knowledge Base for evidence-based imaging protocols and appropriateness criteria.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "clinical_query": {
+          "type": "string",
+          "description": "Clinical scenario or medical question to search guidelines for"
+        }
+      },
+      "required": ["clinical_query"]
+    }
+  },
+  {
+    "name": "validate_radiology_report",
+    "description": "Validate a radiology report against ACR guidelines for structure, completeness, and appropriateness.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "report_content": {
+          "type": "string",
+          "description": "The radiology report text to validate against ACR standards"
+        }
+      },
+      "required": ["report_content"]
+    }
+  }
+]

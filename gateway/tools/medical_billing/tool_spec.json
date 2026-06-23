@@ -1,0 +1,44 @@
+[
+  {
+    "name": "query_medical_billing",
+    "description": "Query medical billing codes, fees, and coverage information from the respiratory care billing database using vector similarity search.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "billing_query": {
+          "type": "string",
+          "description": "Medical supply, condition, or billing code query"
+        }
+      },
+      "required": ["billing_query"]
+    }
+  },
+  {
+    "name": "calculate_supply_costs",
+    "description": "Calculate comprehensive medical supply costs based on patient needs. Returns essential COPD/respiratory supply costs.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "patient_needs": {
+          "type": "string",
+          "description": "Patient condition and supply requirements description"
+        }
+      },
+      "required": ["patient_needs"]
+    }
+  },
+  {
+    "name": "check_authorization_requirements",
+    "description": "Check which medical supplies require prior authorization from insurance. Returns PA/EPA requirements and guidance.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "supply_list": {
+          "type": "string",
+          "description": "List of medical supplies or CPT codes to check authorization for"
+        }
+      },
+      "required": ["supply_list"]
+    }
+  }
+]

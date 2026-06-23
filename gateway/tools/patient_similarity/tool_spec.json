@@ -1,0 +1,16 @@
+[
+  {
+    "name": "find_similar_patients",
+    "description": "Find similar patients from the FHIR database using vector similarity search on demographics, conditions, and medications.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "patient_query": {
+          "type": "string",
+          "description": "Patient characteristics or clinical description to match against"
+        }
+      },
+      "required": ["patient_query"]
+    }
+  }
+]
