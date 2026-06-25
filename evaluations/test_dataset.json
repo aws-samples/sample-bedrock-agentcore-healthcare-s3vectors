@@ -1,0 +1,98 @@
+[
+  {
+    "test_id": "acr-001",
+    "category": "acr_guidelines",
+    "query": "What are the ACR appropriateness criteria for routine chest X-ray on hospital admission?",
+    "expected_tool": "search_medical_guidelines",
+    "expected_keywords": ["usually not appropriate", "asymptomatic", "routine"],
+    "ground_truth": "ACR guidelines indicate routine chest X-rays are usually not appropriate for asymptomatic patients on hospital admission."
+  },
+  {
+    "test_id": "acr-002",
+    "category": "acr_guidelines",
+    "query": "What imaging is appropriate for pediatric chest pain?",
+    "expected_tool": "search_medical_guidelines",
+    "expected_keywords": ["pediatric", "chest", "imaging"],
+    "ground_truth": "For pediatric chest pain, initial imaging typically starts with chest X-ray before advanced imaging."
+  },
+  {
+    "test_id": "acr-003",
+    "category": "acr_guidelines",
+    "query": "Validate this report: 'Chest X-ray shows normal cardiomediastinal silhouette with clear lungs bilaterally.'",
+    "expected_tool": "validate_radiology_report",
+    "expected_keywords": ["normal", "cardiomediastinal", "clear"],
+    "ground_truth": "Report describes normal findings and follows standard reporting structure."
+  },
+  {
+    "test_id": "billing-001",
+    "category": "medical_billing",
+    "query": "What is the billing code for sterile water used in nebulizer treatments?",
+    "expected_tool": "query_medical_billing",
+    "expected_keywords": ["A4216", "0.41", "sterile water"],
+    "ground_truth": "CPT A4216 - Sterile water, metered dose dispenser - Fee: $0.41 - Limit: 100 every 30 days"
+  },
+  {
+    "test_id": "billing-002",
+    "category": "medical_billing",
+    "query": "What is the cost of nebulizer tubing?",
+    "expected_tool": "query_medical_billing",
+    "expected_keywords": ["A7003", "tubing"],
+    "ground_truth": "CPT A7003 for nebulizer tubing."
+  },
+  {
+    "test_id": "billing-003",
+    "category": "medical_billing",
+    "query": "Does oxygen concentrator equipment require prior authorization?",
+    "expected_tool": "check_authorization_requirements",
+    "expected_keywords": ["prior authorization", "oxygen"],
+    "ground_truth": "Oxygen concentrator equipment typically requires prior authorization (PA or EPA)."
+  },
+  {
+    "test_id": "billing-004",
+    "category": "medical_billing",
+    "query": "Calculate monthly cost for COPD nebulizer supplies including sterile water and tubing",
+    "expected_tool": "calculate_supply_costs",
+    "expected_keywords": ["monthly", "cost", "COPD"],
+    "ground_truth": "Monthly COPD nebulizer supply costs should include sterile water (A4216 x 100 = $41) plus tubing."
+  },
+  {
+    "test_id": "patient-001",
+    "category": "patient_similarity",
+    "query": "Find patients similar to a 65-year-old male with type 2 diabetes and hypertension",
+    "expected_tool": "find_similar_patients",
+    "expected_keywords": ["patient", "similar", "diabetes"],
+    "ground_truth": "Should return patients with demographic and clinical similarity scores."
+  },
+  {
+    "test_id": "patient-002",
+    "category": "patient_similarity",
+    "query": "Find pediatric patients with respiratory conditions",
+    "expected_tool": "find_similar_patients",
+    "expected_keywords": ["patient", "respiratory", "pediatric"],
+    "ground_truth": "Should return pediatric patient records with respiratory-related conditions."
+  },
+  {
+    "test_id": "multi-001",
+    "category": "multi_agent",
+    "query": "I was diagnosed with COPD. What supplies will I need and what will they cost?",
+    "expected_tool": "multiple",
+    "expected_keywords": ["nebulizer", "oxygen", "cost", "CPT"],
+    "ground_truth": "Should coordinate ACR guidelines agent for treatment guidance and billing agent for supply costs."
+  },
+  {
+    "test_id": "routing-001",
+    "category": "routing",
+    "query": "What is CPT code A4216?",
+    "expected_tool": "query_medical_billing",
+    "expected_keywords": ["A4216", "sterile water"],
+    "ground_truth": "Supervisor should route to billing agent. A4216 is sterile water for metered dose dispenser."
+  },
+  {
+    "test_id": "routing-002",
+    "category": "routing",
+    "query": "Are routine chest X-rays needed for healthy patients?",
+    "expected_tool": "search_medical_guidelines",
+    "expected_keywords": ["ACR", "routine", "not appropriate"],
+    "ground_truth": "Supervisor should route to ACR guidelines agent."
+  }
+]
