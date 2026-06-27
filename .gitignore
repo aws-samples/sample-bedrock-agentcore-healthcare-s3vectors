@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 .env
+.env.runtime
 .DS_Store
 *.log
 
