@@ -1,229 +1,305 @@
+"""
+Healthcare AI Agents - Streamlit Application with Cognito Authentication.
+
+Features:
+- Cognito login with role-based access indicators
+- Per-role tool visibility (radiologist, billing_specialist, clinician, admin)
+- Memory-aware sessions (conversation persists within session)
+- AgentCore component status display
+"""
+
 import json
-import time
 import uuid
 import sys
 import os
 from typing import Dict, List
-import boto3
+
 import streamlit as st
 from streamlit.logger import get_logger
-import pandas as pd
 from dotenv import load_dotenv
 
-# Load environment variables
 load_dotenv()
 
-# Import agent client
-sys.path.append(os.path.join(os.path.dirname(__file__), '..'))
-from agent_client import HealthcareAgentClient
+sys.path.append(os.path.join(os.path.dirname(__file__), ".."))
+from streamlit_app.agent_client import HealthcareAgentClient, AuthenticationError
 
-from app_modules.styles import apply_custom_styles, create_metric_card, format_medical_response, get_score_class
+from app_modules.styles import (
+    apply_custom_styles,
+    create_metric_card,
+    format_medical_response,
+    get_score_class,
+)
 
 logger = get_logger(__name__)
 logger.setLevel("INFO")
 
-# Initialize agent client
-agent_client = HealthcareAgentClient()
-
 # Page config
 st.set_page_config(
-    page_title="Medical Strands AgentCore Knowledge Base",
+    page_title="Healthcare AI Agents",
     page_icon="🏥",
     layout="wide",
     initial_sidebar_state="expanded",
 )
-
-# Apply custom styles
 apply_custom_styles()
-
-# Header with mode indicator
-col1, col2 = st.columns([3, 1])
-with col1:
-    st.title("🏥 Medical AI Knowledge Base")
-    st.markdown("*Powered by Healthcare AI Agents*")
-
-with col2:
-    mode = agent_client.get_mode()
-    if mode == 'agentcore':
-        st.success(f"🚀 AgentCore Mode")
-    else:
-        st.info(f"💻 Local Mode")
 
 HUMAN_AVATAR = os.path.join(os.path.dirname(__file__), "static", "user-profile.svg")
 AI_AVATAR = os.path.join(os.path.dirname(__file__), "static", "gen-ai-dark.svg")
 
+# Role-based tool access (mirrors Cedar policy)
+ROLE_ACCESS = {
+    "radiologist": ["search_medical_guidelines", "validate_radiology_report"],
+    "billing_specialist": ["query_medical_billing", "calculate_supply_costs", "check_authorization_requirements"],
+    "clinician": ["search_medical_guidelines", "find_similar_patients", "query_medical_billing"],
+    "admin": ["search_medical_guidelines", "validate_radiology_report", "find_similar_patients",
+              "query_medical_billing", "calculate_supply_costs", "check_authorization_requirements"],
+}
+
+ROLE_COLORS = {
+    "radiologist": "🔵",
+    "billing_specialist": "🟢",
+    "clinician": "🟠",
+    "admin": "🔴",
+}
+
+
 def initialize_session_state():
-    """Initialize session state variables"""
+    """Initialize session state."""
     if "messages" not in st.session_state:
         st.session_state.messages = []
     if "session_id" not in st.session_state:
         st.session_state.session_id = str(uuid.uuid4())
+    if "authenticated" not in st.session_state:
+        st.session_state.authenticated = False
+    if "user_info" not in st.session_state:
+        st.session_state.user_info = {}
+    if "agent_client" not in st.session_state:
+        st.session_state.agent_client = HealthcareAgentClient()
 
-def display_header():
-    """Display main header"""
+
+def display_login_page():
+    """Display Cognito login form."""
+    st.markdown("# 🏥 Healthcare AI Agents")
+    st.markdown("*Powered by Amazon Bedrock AgentCore*")
+    st.markdown("---")
+
+    col1, col2, col3 = st.columns([1, 2, 1])
+    with col2:
+        st.markdown("### 🔐 Clinician Login")
+        st.markdown("Authenticate with your hospital credentials to access AI-powered clinical tools.")
+
+        with st.form("login_form"):
+            username = st.text_input("Email", placeholder="dr.clinician@hospital.example")
+            password = st.text_input("Password", type="password")
+            submitted = st.form_submit_button("Sign In", use_container_width=True)
+
+            if submitted:
+                if not username or not password:
+                    st.error("Please enter both email and password.")
+                else:
+                    try:
+                        client = st.session_state.agent_client
+                        result = client.authenticate(username, password)
+                        st.session_state.authenticated = True
+                        st.session_state.user_info = result.get("user_info", {})
+                        st.rerun()
+                    except AuthenticationError as e:
+                        st.error(f"Authentication failed: {e}")
+                    except Exception as e:
+                        st.error(f"Error: {e}")
+
+        st.markdown("---")
+        st.markdown("**Demo accounts:**")
+        st.code(
+            "dr.radiology@hospital.example / TempPass123!\n"
+            "billing.specialist@hospital.example / TempPass123!\n"
+            "dr.clinician@hospital.example / ClinicianPass123!\n"
+            "admin@hospital.example / TempPass123!",
+            language=None,
+        )
+
+        st.markdown("---")
+        st.markdown("**AgentCore Components Active:**")
+        cols = st.columns(4)
+        cols[0].metric("Memory", "STM+LTM")
+        cols[1].metric("Policy", "Cedar")
+        cols[2].metric("Identity", "Cognito")
+        cols[3].metric("Tools", "6")
+
+
+def display_role_badge(user_info: dict):
+    """Show role badge and accessible tools."""
+    role = user_info.get("role", "unknown")
+    email = user_info.get("email", "")
+    emoji = ROLE_COLORS.get(role, "⚪")
+    tools = ROLE_ACCESS.get(role, [])
+
     st.markdown(
-        """
-        <div class="main-header">
-            <h1>🏥 Medical Strands AgentCore Knowledge Base</h1>
-            <p>Multi-agent AI system for ACR guidelines and medical decision support using FHIR Patient Data</p>
-        </div>
-        """,
-        unsafe_allow_html=True
+        f"**{emoji} {role.replace('_', ' ').title()}** | {email} | "
+        f"Tools: {len(tools)}"
     )
 
-def display_sidebar():
-    """Display sidebar with metrics and sample queries"""
+
+def display_sidebar(user_info: dict):
+    """Sidebar with role info, tools, and session management."""
     with st.sidebar:
-        st.markdown("### 📊 System Status")
-        
-        # Agent status metrics
+        role = user_info.get("role", "unknown")
+        emoji = ROLE_COLORS.get(role, "⚪")
+
+        st.markdown(f"### {emoji} {role.replace('_', ' ').title()}")
+        st.markdown(f"*{user_info.get('email', '')}*")
+        st.markdown(f"Department: {user_info.get('department', 'N/A')}")
+
+        st.markdown("---")
+
+        # Accessible tools
+        st.markdown("### 🔧 Your Tools")
+        tools = ROLE_ACCESS.get(role, [])
+        for tool in tools:
+            st.markdown(f"✅ `{tool}`")
+
+        # Blocked tools
+        all_tools = set()
+        for t_list in ROLE_ACCESS.values():
+            all_tools.update(t_list)
+        blocked = all_tools - set(tools)
+        if blocked:
+            st.markdown("### 🚫 Restricted")
+            for tool in sorted(blocked):
+                st.markdown(f"❌ `{tool}`")
+
+        st.markdown("---")
+
+        # AgentCore status
+        st.markdown("### 🧠 AgentCore Components")
+        st.markdown("- ✅ Runtime (deployed)")
+        st.markdown("- ✅ Memory (STM + LTM)")
+        st.markdown("- ✅ Policy (Cedar enforced)")
+        st.markdown("- ✅ Code Interpreter")
+        st.markdown("- ✅ Identity (Cognito)")
+        st.markdown("- ✅ Observability (OTEL)")
+        st.markdown("- ✅ Gateway (MCP tools)")
+        st.markdown("- ✅ Evaluations")
+
+        st.markdown("---")
+
+        # Session controls
+        st.markdown("### 📋 Session")
+        st.text(f"ID: {st.session_state.session_id[:8]}...")
+
         col1, col2 = st.columns(2)
         with col1:
-            st.markdown(create_metric_card("🤖", "Active Agents", "3"), unsafe_allow_html=True)
-        with col2:
-            st.markdown(create_metric_card("🔍", "Vector Indexes", "3"), unsafe_allow_html=True)
-        
-        st.markdown("---")
-        
-        # Agent capabilities
-        st.markdown("### 🎯 Agent Capabilities")
-        st.markdown("""
-        **🏥 ACR Guidelines Agent**
-        - ACR guideline compliance & radiology validation
-        - Evidence-based recommendations
-        - Medical imaging protocols
-        
-        **👥 Patient Similarity**
-        - FHIR data analysis
-        - Clinical pattern matching
-        - Treatment history comparison
-        
-        **💰 Medical Billing**
-        - CPT code lookup & validation
-        - Cost analysis & fee schedules
-        - Prior authorization requirements
-        
-        **🎛️ Medical Supervisor**
-        - Multi-agent coordination
-        - Consolidated responses
-        - Intelligent query routing
-        """)
-        
-        st.markdown("---")
-        
-        # Session management
-        st.markdown("### 🔧 Session Management")
-        st.text(f"Session ID: {st.session_state.session_id[:8]}...")
-        
-        col1, col2 = st.columns(2)
-        with col1:
-            if st.button("🔄 New Session"):
+            if st.button("🔄 New"):
                 st.session_state.session_id = str(uuid.uuid4())
                 st.session_state.messages = []
                 st.rerun()
-        
         with col2:
-            if st.button("🗑️ Clear Chat"):
+            if st.button("🚪 Logout"):
+                st.session_state.authenticated = False
+                st.session_state.user_info = {}
                 st.session_state.messages = []
                 st.rerun()
-        
+
         st.markdown("---")
-        
-        # Sample queries
-        st.markdown("### 💡 Sample Queries")
-        
-        sample_queries = {
-            "🏥 ACR Guidelines": """What are the ACR appropriateness criteria for routine chest X-ray on hospital admission for patients without cardiopulmonary symptoms?""",
-            
-            "👥 Patient Similarity": """Find similar patients to a 65-year-old male with diabetes type 2, hypertension, and recent MI on metformin and lisinopril.""",
-            
-            "💰 Medical Billing": """What is the billing code and fee for sterile water used in nebulizer treatments for COPD patients?""",
-            
-            "🎛️ Multi-Agent Query": """I was diagnosed with COPD, what supplies will I need and what will they cost?"""
-        }
-        
-        for query_type, query_text in sample_queries.items():
-            if st.button(query_type, key=f"sample_{query_type}"):
-                st.session_state.sample_query = query_text
 
-def process_medical_query(query: str) -> str:
-    """Process medical query using Strands AgentCore supervisor"""
-    try:
-        with st.spinner("🤖 Medical agents analyzing your query..."):
-            response = agent_client.query(query, st.session_state.session_id)
-            return response
-    except Exception as e:
-        logger.error(f"Error processing query: {e}")
-        return f"Error processing medical query: {str(e)}"
+        # Sample queries based on role
+        st.markdown("### 💡 Try Asking")
+        samples = _get_role_samples(role)
+        for label, query in samples.items():
+            if st.button(label, key=f"sample_{label}"):
+                st.session_state.sample_query = query
 
-def display_chat_interface():
-    """Display chat interface"""
-    # Display chat messages
+
+def _get_role_samples(role: str) -> dict:
+    """Get sample queries relevant to the user's role."""
+    base = {
+        "radiologist": {
+            "📋 ACR Chest Guidelines": "What are the ACR appropriateness criteria for routine chest X-ray?",
+            "🔍 Validate Report": "Validate: Normal cardiomediastinal silhouette with clear lungs bilaterally.",
+        },
+        "billing_specialist": {
+            "💰 Sterile Water Code": "What is the billing code for sterile water in nebulizer treatments?",
+            "📊 COPD Supply Costs": "Calculate monthly cost for COPD nebulizer supplies",
+            "🔒 Prior Auth Check": "Does oxygen concentrator equipment require prior authorization?",
+        },
+        "clinician": {
+            "📋 Imaging Guidelines": "What imaging is appropriate for pediatric chest pain?",
+            "👥 Similar Patients": "Find patients similar to a 65-year-old male with diabetes",
+            "💰 Oxygen Therapy Cost": "What is the billing code for oxygen therapy equipment?",
+        },
+        "admin": {
+            "🔄 Multi-Agent": "I was diagnosed with COPD, what supplies will I need and what will they cost?",
+            "📋 ACR Guidelines": "What are ACR criteria for routine chest X-ray on admission?",
+            "👥 Patient Search": "Find pediatric patients with respiratory conditions",
+        },
+    }
+    return base.get(role, base["clinician"])
+
+
+def display_chat(user_info: dict):
+    """Main chat interface."""
+    role = user_info.get("role", "unknown")
+    display_role_badge(user_info)
+
+    st.markdown("---")
+
+    # Display chat history
     for message in st.session_state.messages:
-        with st.chat_message(message["role"], avatar=HUMAN_AVATAR if message["role"] == "user" else AI_AVATAR):
+        avatar = HUMAN_AVATAR if message["role"] == "user" else AI_AVATAR
+        with st.chat_message(message["role"], avatar=avatar):
             if message["role"] == "assistant":
                 st.markdown(format_medical_response(message["content"]), unsafe_allow_html=True)
             else:
                 st.markdown(message["content"])
-    
-    # Handle sample query
-    if hasattr(st.session_state, 'sample_query'):
+
+    # Handle sample query from sidebar
+    if hasattr(st.session_state, "sample_query"):
         query = st.session_state.sample_query
         del st.session_state.sample_query
-        
-        # Add user message
-        st.session_state.messages.append({"role": "user", "content": query})
-        with st.chat_message("user", avatar=HUMAN_AVATAR):
-            st.markdown(query)
-        
-        # Process and add assistant response
-        response = process_medical_query(query)
-        st.session_state.messages.append({"role": "assistant", "content": response})
-        with st.chat_message("assistant", avatar=AI_AVATAR):
-            st.markdown(format_medical_response(response), unsafe_allow_html=True)
-        
+        _process_query(query)
         st.rerun()
-    
+
     # Chat input
-    if prompt := st.chat_input("Ask about ACR guidelines, radiology validation, patient similarity, or medical billing..."):
-        # Add user message
-        st.session_state.messages.append({"role": "user", "content": prompt})
-        with st.chat_message("user", avatar=HUMAN_AVATAR):
-            st.markdown(prompt)
-        
-        # Process and add assistant response
-        response = process_medical_query(prompt)
-        st.session_state.messages.append({"role": "assistant", "content": response})
-        with st.chat_message("assistant", avatar=AI_AVATAR):
-            st.markdown(format_medical_response(response), unsafe_allow_html=True)
+    if prompt := st.chat_input(f"Ask a question ({role})..."):
+        _process_query(prompt)
+
+
+def _process_query(query: str):
+    """Process a query through the agent."""
+    st.session_state.messages.append({"role": "user", "content": query})
+
+    client = st.session_state.agent_client
+    try:
+        with st.spinner("🤖 Healthcare agents processing..."):
+            response = client.query(query, st.session_state.session_id)
+    except Exception as e:
+        response = f"Error: {str(e)}"
+
+    st.session_state.messages.append({"role": "assistant", "content": response})
+
 
 def main():
-    """Main application"""
-    # Add logo with correct path
+    """Main application entry point."""
     logo_path = os.path.join(os.path.dirname(__file__), "static", "agentcore-service-icon.png")
-    st.logo(logo_path, size="large")
-    
+    if os.path.exists(logo_path):
+        st.logo(logo_path, size="large")
+
     initialize_session_state()
-    display_header()
-    display_sidebar()
-    
-    # Main content area
-    st.markdown("### 💬 Medical AI Assistant")
-    st.markdown("Ask questions about ACR guidelines, radiology validation, patient similarity, or medical billing. The system will automatically coordinate the appropriate specialized agents.")
-    
-    display_chat_interface()
-    
-    # Footer
-    st.markdown("---")
-    st.markdown(
-        """
-        <div style='text-align: center; color: #666; font-size: 0.8em;'>
-            Powered by Strands AgentCore • Medical Knowledge Base System<br>
-            ⚠️ For educational purposes only. Always consult healthcare professionals for medical decisions.
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
+
+    if not st.session_state.authenticated:
+        display_login_page()
+    else:
+        user_info = st.session_state.user_info
+        st.title("🏥 Healthcare AI Agents")
+        display_sidebar(user_info)
+        display_chat(user_info)
+
+        # Footer
+        st.markdown("---")
+        st.caption(
+            "⚠️ For educational purposes only. Always consult healthcare professionals. "
+            "Powered by Amazon Bedrock AgentCore."
+        )
+
 
 if __name__ == "__main__":
     main()
