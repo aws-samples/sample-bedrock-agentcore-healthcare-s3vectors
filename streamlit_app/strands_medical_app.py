@@ -110,10 +110,11 @@ def display_login_page():
         st.markdown("---")
         st.markdown("**Demo accounts:**")
         st.code(
-            "dr.radiology@hospital.example / TempPass123!\n"
-            "billing.specialist@hospital.example / TempPass123!\n"
+            "dr.radiology@hospital.example / Radiology2026!\n"
+            "billing@hospital.example / Billing2026!\n"
+            "dr.clinician@hospital.example / Clinician2026!\n"
             "dr.clinician@hospital.example / ClinicianPass123!\n"
-            "admin@hospital.example / TempPass123!",
+            "admin@hospital.example / Admin2026!",
             language=None,
         )
 
@@ -272,9 +273,10 @@ def _process_query(query: str):
         with st.spinner("🤖 Healthcare agents processing..."):
             response = client.query(query, st.session_state.session_id)
     except Exception as e:
-        response = f"Error: {str(e)}"
+        response = f"❌ Error: {str(e)}"
 
     st.session_state.messages.append({"role": "assistant", "content": response})
+    st.rerun()
 
 
 def main():

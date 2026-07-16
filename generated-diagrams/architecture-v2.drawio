@@ -1,0 +1,95 @@
+<mxfile><diagram name="Healthcare AI Agents - AgentCore Architecture" id="page-1"><mxGraphModel dx="1422" dy="762" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/><mxCell id="2" value="" style="sketch=0;outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=12;fontStyle=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_aws_cloud_alt;strokeColor=#232F3E;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#232F3E;dashed=0;" vertex="1" parent="1"><mxGeometry x="200" y="20" width="1200" height="950" as="geometry"/></mxCell>
+<mxCell id="3" value="us-east-1" style="sketch=0;outlineConnect=0;gradientColor=none;html=1;whiteSpace=wrap;fontSize=12;fontStyle=0;shape=mxgraph.aws4.group;grIcon=mxgraph.aws4.group_region;strokeColor=#00A4A6;fillColor=none;verticalAlign=top;align=left;spacingLeft=30;fontColor=#147EBA;dashed=1;" vertex="1" parent="1"><mxGeometry x="220" y="60" width="1160" height="890" as="geometry"/></mxCell>
+
+
+<mxCell id="id_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#c62828;dashed=1;dashPattern=5 5;opacity=25;" vertex="1" parent="1"><mxGeometry x="240" y="80" width="580" height="150" as="geometry"/></mxCell>
+<mxCell id="id_label" value="① Identity &amp; Authentication (Cognito + AgentCore Identity)" style="text;html=1;fontSize=13;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#c62828;" vertex="1" parent="1"><mxGeometry x="260" y="85" width="420" height="25" as="geometry"/></mxCell>
+
+<mxCell id="user" value="Clinician / Admin" style="shape=mxgraph.aws4.users;sketch=0;fillColor=#232F3E;strokeColor=none;fontColor=#232F3E;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;" vertex="1" parent="1"><mxGeometry x="40" y="130" width="55" height="55" as="geometry"/></mxCell>
+
+<mxCell id="cognito" value="Cognito&#10;User Pool" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#DD344C;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cognito" vertex="1" parent="1"><mxGeometry x="280" y="120" width="55" height="55" as="geometry"/></mxCell>
+
+
+
+<mxCell id="streamlit" value="Streamlit UI" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#1565c0;fontSize=11;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="650" y="130" width="120" height="40" as="geometry"/></mxCell>
+
+
+<mxCell id="rt_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e8f5e9;strokeColor=#2e7d32;dashed=1;dashPattern=5 5;opacity=25;" vertex="1" parent="1"><mxGeometry x="240" y="250" width="900" height="400" as="geometry"/></mxCell>
+<mxCell id="rt_label" value="② Amazon Bedrock AgentCore Runtime" style="text;html=1;fontSize=14;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#2e7d32;" vertex="1" parent="1"><mxGeometry x="260" y="255" width="350" height="25" as="geometry"/></mxCell>
+
+
+<mxCell id="mem_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ede7f6;strokeColor=#4527a0;dashed=1;opacity=40;" vertex="1" parent="1"><mxGeometry x="260" y="290" width="200" height="150" as="geometry"/></mxCell>
+<mxCell id="mem_label" value="③ Memory" style="text;html=1;fontSize=12;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#4527a0;" vertex="1" parent="1"><mxGeometry x="275" y="295" width="80" height="22" as="geometry"/></mxCell>
+<mxCell id="stm" value="STM (Multi-turn Conversation)&#10;per session_id + actor_id" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d1c4e9;strokeColor=#7e57c2;fontSize=9;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="275" y="325" width="170" height="40" as="geometry"/></mxCell>
+<mxCell id="ltm" value="LTM (Cross-session Patient Facts)&#10;keyed by actor_id" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d1c4e9;strokeColor=#7e57c2;fontSize=9;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="275" y="380" width="170" height="40" as="geometry"/></mxCell>
+
+
+<mxCell id="supervisor" value="Medical Supervisor&#10;Orchestrator&#10;(Strands Agent)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#01A88D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=10;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock" vertex="1" parent="1"><mxGeometry x="560" y="300" width="65" height="65" as="geometry"/></mxCell>
+
+
+<mxCell id="gw_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#ad1457;dashed=1;opacity=40;" vertex="1" parent="1"><mxGeometry x="830" y="290" width="200" height="150" as="geometry"/></mxCell>
+<mxCell id="gw_label" value="④ Gateway + Cedar Policy" style="text;html=1;fontSize=12;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#ad1457;" vertex="1" parent="1"><mxGeometry x="845" y="295" width="180" height="22" as="geometry"/></mxCell>
+<mxCell id="gateway" value="MCP Gateway&#10;(Tool Endpoints)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8bbd0;strokeColor=#c62828;fontSize=9;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="850" y="325" width="160" height="35" as="geometry"/></mxCell>
+<mxCell id="cedar" value="Cedar Policy Engine&#10;radiologist → [search_guidelines, validate_report]&#10;billing → [query_billing, calc_costs, check_auth]&#10;clinician → [search_guidelines, find_patients, query_billing]&#10;admin → [all 6 tools]" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f8bbd0;strokeColor=#c62828;fontSize=8;fontStyle=0;align=left;spacingLeft=6;" vertex="1" parent="1"><mxGeometry x="850" y="370" width="170" height="60" as="geometry"/></mxCell>
+
+
+<mxCell id="agent_label" value="⑤ Specialized Agents" style="text;html=1;fontSize=12;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#1b5e20;" vertex="1" parent="1"><mxGeometry x="260" y="465" width="180" height="22" as="geometry"/></mxCell>
+<mxCell id="acr_agent" value="ACR Guidelines Agent&#10;─────────────&#10;search_medical_guidelines&#10;validate_radiology_report" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#c8e6c9;strokeColor=#388e3c;fontSize=9;fontStyle=0;align=center;" vertex="1" parent="1"><mxGeometry x="270" y="495" width="180" height="65" as="geometry"/></mxCell>
+<mxCell id="billing_agent" value="Medical Billing Agent&#10;─────────────&#10;query_medical_billing&#10;calculate_supply_costs&#10;check_authorization_requirements" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#c8e6c9;strokeColor=#388e3c;fontSize=9;fontStyle=0;align=center;" vertex="1" parent="1"><mxGeometry x="500" y="495" width="200" height="75" as="geometry"/></mxCell>
+<mxCell id="patient_agent" value="Patient Similarity Agent&#10;─────────────&#10;find_similar_patients" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#c8e6c9;strokeColor=#388e3c;fontSize=9;fontStyle=0;align=center;" vertex="1" parent="1"><mxGeometry x="750" y="495" width="170" height="55" as="geometry"/></mxCell>
+
+
+<mxCell id="code_interp" value="⑥ Code Interpreter&#10;(Sandboxed Python)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#ED7100;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=9;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.lambda" vertex="1" parent="1"><mxGeometry x="575" y="600" width="50" height="50" as="geometry"/></mxCell>
+
+
+<mxCell id="otel_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#0d47a1;dashed=1;opacity=30;" vertex="1" parent="1"><mxGeometry x="240" y="700" width="350" height="80" as="geometry"/></mxCell>
+<mxCell id="otel_label" value="⑦ Observability (OTEL Instrumentation)" style="text;html=1;fontSize=11;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#0d47a1;" vertex="1" parent="1"><mxGeometry x="255" y="705" width="270" height="20" as="geometry"/></mxCell>
+<mxCell id="cw" value="CloudWatch" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#E7157B;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=9;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.cloudwatch" vertex="1" parent="1"><mxGeometry x="270" y="730" width="40" height="40" as="geometry"/></mxCell>
+<mxCell id="otel_desc" value="• Agent execution spans&#10;• Tool call latency&#10;• Memory read/write ops&#10;• LLM token usage" style="text;html=1;fontSize=9;fillColor=none;strokeColor=none;fontColor=#333;align=left;" vertex="1" parent="1"><mxGeometry x="330" y="725" width="150" height="50" as="geometry"/></mxCell>
+
+<mxCell id="eval_box" value="⑧ Evaluations (12 Clinical Test Cases)&#10;Accuracy scoring • Multi-agent routing • Response quality" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff9c4;strokeColor=#f57f17;fontSize=10;fontStyle=1;" vertex="1" parent="1"><mxGeometry x="650" y="720" width="330" height="45" as="geometry"/></mxCell>
+
+
+<mxCell id="ds_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e5f5;strokeColor=#6a1b9a;dashed=1;opacity=25;" vertex="1" parent="1"><mxGeometry x="1050" y="250" width="170" height="460" as="geometry"/></mxCell>
+<mxCell id="ds_label" value="Data Sources" style="text;html=1;fontSize=13;fontStyle=1;fillColor=none;strokeColor=none;fontColor=#6a1b9a;" vertex="1" parent="1"><mxGeometry x="1085" y="258" width="110" height="22" as="geometry"/></mxCell>
+<mxCell id="kb" value="Bedrock&#10;Knowledge Base&#10;(ACR Guidelines)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#01A88D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=9;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock" vertex="1" parent="1"><mxGeometry x="1100" y="300" width="50" height="50" as="geometry"/></mxCell>
+<mxCell id="s3_fhir" value="S3 Vectors&#10;(FHIR Patients)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#7AA116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=9;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3" vertex="1" parent="1"><mxGeometry x="1100" y="420" width="50" height="50" as="geometry"/></mxCell>
+<mxCell id="s3_billing" value="S3 Vectors&#10;(Resp. Billing)" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#7AA116;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=9;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.s3" vertex="1" parent="1"><mxGeometry x="1100" y="530" width="50" height="50" as="geometry"/></mxCell>
+<mxCell id="bedrock_llm" value="Amazon Bedrock&#10;Claude Sonnet 4" style="sketch=0;outlineConnect=0;fontColor=#232F3E;fillColor=#01A88D;strokeColor=#ffffff;dashed=0;verticalLabelPosition=bottom;verticalAlign=top;align=center;html=1;fontSize=9;fontStyle=1;aspect=fixed;shape=mxgraph.aws4.resourceIcon;resIcon=mxgraph.aws4.bedrock" vertex="1" parent="1"><mxGeometry x="1100" y="640" width="50" height="50" as="geometry"/></mxCell>
+
+
+<mxCell id="e1" value="1. Login" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#c62828;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="user" target="cognito" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e2" value="2. JWT issued" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#c62828;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="cognito" target="jwt" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e3" value="3. Pass JWT" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#c62828;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="cognito" target="ac_identity" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+
+<mxCell id="e4" value="5. invoke(actor_id, session_id, prompt)" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#2e7d32;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="streamlit" target="supervisor" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="710" y="260"/><mxPoint x="592" y="260"/></Array></mxGeometry></mxCell>
+
+
+<mxCell id="e5" value="5. Load STM" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.5;strokeColor=#4527a0;dashed=1;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="supervisor" target="stm" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+<mxCell id="e5b" value="9. Store facts" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.5;strokeColor=#4527a0;dashed=1;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;exitX=0;exitY=0.75;" edge="1" source="supervisor" target="ltm" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="530" y="350"/><mxPoint x="530" y="400"/></Array></mxGeometry></mxCell>
+
+
+<mxCell id="e6" value="6. Check role→tool" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.5;strokeColor=#ad1457;dashed=1;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="supervisor" target="gateway" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+
+<mxCell id="e7" value="7. Route" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#388e3c;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="supervisor" target="acr_agent" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="592" y="460"/><mxPoint x="360" y="460"/></Array></mxGeometry></mxCell>
+<mxCell id="e8" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#388e3c;" edge="1" source="supervisor" target="billing_agent" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="592" y="460"/><mxPoint x="600" y="460"/></Array></mxGeometry></mxCell>
+<mxCell id="e9" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#388e3c;" edge="1" source="supervisor" target="patient_agent" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="592" y="460"/><mxPoint x="835" y="460"/></Array></mxGeometry></mxCell>
+
+
+<mxCell id="e10" value="KB Retrieve" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1;dashed=1;strokeColor=#6a1b9a;fontSize=8;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" source="acr_agent" target="kb" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="360" y="580"/><mxPoint x="1050" y="580"/><mxPoint x="1050" y="325"/></Array></mxGeometry></mxCell>
+<mxCell id="e11" value="Vector Query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1;dashed=1;strokeColor=#6a1b9a;fontSize=8;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" source="patient_agent" target="s3_fhir" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="1040" y="522"/><mxPoint x="1040" y="445"/></Array></mxGeometry></mxCell>
+<mxCell id="e12" value="Vector Query" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1;dashed=1;strokeColor=#6a1b9a;fontSize=8;fontStyle=1;labelBackgroundColor=#ffffff;" edge="1" source="billing_agent" target="s3_billing" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="600" y="590"/><mxPoint x="1040" y="590"/><mxPoint x="1040" y="555"/></Array></mxGeometry></mxCell>
+
+
+<mxCell id="e13" value="8. Calculate" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1.5;strokeColor=#e65100;dashed=1;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="billing_agent" target="code_interp" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+
+<mxCell id="e14" value="InvokeModel" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=1;dashed=1;strokeColor=#01A88D;fontStyle=1;fontSize=8;labelBackgroundColor=#ffffff;" edge="1" source="supervisor" target="bedrock_llm" parent="1"><mxGeometry relative="1" as="geometry"><Array as="points"><mxPoint x="640" y="332"/><mxPoint x="640" y="665"/><mxPoint x="1100" y="665"/></Array></mxGeometry></mxCell>
+
+
+<mxCell id="note1" value="Identity Flow: actor_id (from JWT sub) is used to bind Memory sessions&#10;per-user and passed to Cedar for role-based tool access control." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff8e1;strokeColor=#ff8f00;fontSize=9;fontStyle=2;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="240" y="820" width="370" height="40" as="geometry"/></mxCell>
+<mxCell id="note2" value="Memory: STM stores conversation turns within a session. LTM extracts&#10;and stores patient facts across sessions — both keyed by actor_id." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#f3e5f5;strokeColor=#7b1fa2;fontSize=9;fontStyle=2;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="640" y="820" width="350" height="40" as="geometry"/></mxCell>
+<mxCell id="note3" value="Tool Execution: Cedar checks JWT groups (role) against tool permissions&#10;BEFORE agent executes the tool. Unauthorized tools return access denied." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fce4ec;strokeColor=#c62828;fontSize=9;fontStyle=2;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="240" y="870" width="370" height="40" as="geometry"/></mxCell>
+<mxCell id="note4" value="Observability: Every agent step emits OTEL spans — tool calls, LLM&#10;invocations, memory ops — enabling latency debugging &amp; cost tracking." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#e3f2fd;strokeColor=#1565c0;fontSize=9;fontStyle=2;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="640" y="870" width="350" height="40" as="geometry"/></mxCell><mxCell id="ac_identity" value="AgentCore Identity&#10;─────────────&#10;• Validate JWT&#10;• Extract actor_id&#10;• Establish workload identity&#10;• Bind session context" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffcdd2;strokeColor=#b71c1c;fontSize=9;fontStyle=0;align=left;spacingLeft=8;" vertex="1" parent="1"><mxGeometry x="380" y="120" width="200" height="85" as="geometry"/></mxCell><mxCell id="e3b" value="4. Identity established" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=#c62828;fontStyle=1;fontSize=9;labelBackgroundColor=#ffffff;" edge="1" source="ac_identity" target="streamlit" parent="1"><mxGeometry relative="1" as="geometry"/></mxCell></root></mxGraphModel></diagram></mxfile>

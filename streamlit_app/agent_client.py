@@ -186,6 +186,9 @@ class HealthcareAgentClient:
         if not session_id:
             session_id = str(uuid.uuid4())
 
+        import logging
+        logging.getLogger(__name__).warning(f"AGENT_MODE={self.mode}, ARN={self.agent_arn}")
+
         if self.mode == "agentcore":
             return self._query_agentcore(prompt, session_id)
         else:
@@ -243,7 +246,7 @@ class HealthcareAgentClient:
 
             # Pass JWT for identity propagation if authenticated
             if self.authenticator.access_token:
-                invoke_kwargs["authorizationToken"] = self.authenticator.access_token
+                invoke_kwargs["runtimeUserId"] = self.authenticator.actor_id
 
             response = self.bedrock_client.invoke_agent_runtime(**invoke_kwargs)
 

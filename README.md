@@ -2,16 +2,29 @@
 
 ## Overview
 
-This multi-agent healthcare system demonstrates AI-powered clinical decision support using Amazon S3 Vectors for semantic search across medical knowledge bases. The solution integrates three healthcare data sources—ACR radiology guidelines, synthetic FHIR patient records, and Washington State respiratory care billing data—deployed on Amazon Bedrock AgentCore Runtime using the Strands Agents framework.
+This multi-agent healthcare system demonstrates AI-powered clinical decision support using Amazon S3 Vectors for semantic search across medical knowledge bases. The solution integrates three healthcare data sources—ACR radiology guidelines, synthetic FHIR patient records, and Washington State respiratory care billing data—deployed on **Amazon Bedrock AgentCore** using the Strands Agents framework.
 
-Specialized agents provide clinical decision support, patient similarity analysis, radiology validation, and billing code lookup through vector similarity search for evidence-based responses to clinical queries.
+The system showcases **all 8 AgentCore platform components**: Runtime, Memory, Gateway, Identity, Policy (Cedar), Code Interpreter, Observability, and Evaluations — providing a complete reference architecture for production multi-agent healthcare applications.
 
-![Healthcare Data Pipeline](generated-diagrams/architecture.png)
+![Healthcare AI Agents Architecture](generated-diagrams/architecture-v2.png)
 
 
 ## Architecture
 
 This solution uses Amazon Bedrock AgentCore to orchestrate multiple specialized healthcare agents that execute multistep clinical tasks across medical data sources. The system employs the "Agent as Tools" pattern from Strands Agents framework for coordinated decision-making.
+
+### AgentCore Platform Components
+
+| # | Component | Integration | Purpose |
+|---|---|---|---|
+| 1 | **Runtime** | `deploy.sh` / `.bedrock_agentcore.yaml` | Serverless hosting with session isolation |
+| 2 | **Memory** | `strands_agentcore/memory_manager.py` | STM (multi-turn) + LTM (cross-session patient facts) |
+| 3 | **Gateway** | `gateway/tools/` | MCP endpoints with Cedar policy enforcement |
+| 4 | **Identity** | `cognito-auth.yaml` + `agent_client.py` | Cognito User Pool → JWT → AgentCore workload identity |
+| 5 | **Policy (Cedar)** | `gateway/policies/healthcare.cedar` | Role-based tool access (4 roles × 6 tools) |
+| 6 | **Code Interpreter** | `tools/code_interpreter/` | Sandboxed billing cost calculations |
+| 7 | **Observability** | `strands_agentcore/observability.py` | OTEL spans for agent/tool/memory tracing |
+| 8 | **Evaluations** | `evaluations/` | 12-case clinical accuracy test suite |
 
 ### Multi-Agent System
 
@@ -19,23 +32,43 @@ This solution uses Amazon Bedrock AgentCore to orchestrate multiple specialized 
 - Implements "Agents as Tools" pattern for coordination
 - Routes queries to specialized agents: `acr_guidelines_agent`, `patient_similarity_agent`, `medical_billing_agent`
 - Synthesizes responses from multiple data sources
+- Memory-aware: loads STM context per session, stores facts to LTM
 
 **ACR Guidelines Agent**
 - Tools: `search_medical_guidelines`, `validate_radiology_report`
 - Searches ACR guidelines and validates radiology reports against ACR standards
-- Data sources: ACR guidelines knowledge base
+- Data sources: Bedrock Knowledge Base (OpenSearch Serverless)
 
 **Patient Similarity Agent**
 - Tools: `find_similar_patients`
 - Analyzes FHIR patient data for demographic and clinical similarity
-- Vector-based patient cohort identification
-- Data sources: FHIR patient database
+- Vector-based patient cohort identification via S3 Vectors
 
 **Medical Billing Agent**
 - Tools: `query_medical_billing`, `calculate_supply_costs`, `check_authorization_requirements`
-- Queries CPT codes, fee schedules, and coverage limits
+- Queries CPT codes, fee schedules, and coverage limits via S3 Vectors
+- Uses Code Interpreter for cost calculations
 - Identifies prior authorization requirements
-- Data sources: Washington State respiratory care billing data
+
+### Identity & Authorization Flow
+
+```
+Clinician → Cognito Login → JWT (sub, groups, role)
+    ↓
+AgentCore Identity → Validate JWT → Extract actor_id
+    ↓
+AgentCore Runtime → Memory (STM/LTM keyed by actor_id)
+    ↓
+Cedar Policy → Check role→tool permissions before execution
+```
+
+**Roles & Tool Access (Cedar enforced):**
+| Role | Allowed Tools |
+|------|--------------|
+| Radiologist | `search_medical_guidelines`, `validate_radiology_report` |
+| Billing Specialist | `query_medical_billing`, `calculate_supply_costs`, `check_authorization_requirements` |
+| Clinician | `search_medical_guidelines`, `find_similar_patients`, `query_medical_billing` |
+| Admin | All 6 tools |
 
 
 ## Data Sources
