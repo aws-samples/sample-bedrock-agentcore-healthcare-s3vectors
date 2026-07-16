@@ -6,7 +6,7 @@ This multi-agent healthcare system demonstrates AI-powered clinical decision sup
 
 The system showcases **all 8 AgentCore platform components**: Runtime, Memory, Gateway, Identity, Policy (Cedar), Code Interpreter, Observability, and Evaluations — providing a complete reference architecture for production multi-agent healthcare applications.
 
-![Healthcare AI Agents Architecture](generated-diagrams/architecture-v2.png)
+![Healthcare AI Agents Architecture](generated-diagrams/architecture.png)
 
 
 ## Architecture
