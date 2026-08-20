@@ -4,6 +4,7 @@ import os
 from typing import Dict, Any
 from strands import Agent, tool
 from strands.models import BedrockModel
+from .privacy_middleware import PrivacyRole, privacy_guarded_tool
 
 # Get AWS account information
 sts_client = boto3.client('sts')
@@ -56,6 +57,7 @@ Always emphasize that billing codes require proper medical documentation and pro
 """
 
 @tool
+@privacy_guarded_tool(PrivacyRole.BILLING)
 def query_medical_billing(billing_query: str) -> str:
     """
     Query medical billing codes, fees, and coverage information from S3 Vectors.
@@ -114,6 +116,7 @@ def query_medical_billing(billing_query: str) -> str:
         return json.dumps({"error": str(e)})
 
 @tool
+@privacy_guarded_tool(PrivacyRole.BILLING)
 def calculate_supply_costs(patient_needs: str) -> str:
     """
     Calculate comprehensive medical supply costs based on patient needs.
@@ -174,6 +177,7 @@ def calculate_supply_costs(patient_needs: str) -> str:
         return json.dumps({"error": str(e)})
 
 @tool
+@privacy_guarded_tool(PrivacyRole.BILLING)
 def check_authorization_requirements(supply_list: str) -> str:
     """
     Check which medical supplies require prior authorization.
