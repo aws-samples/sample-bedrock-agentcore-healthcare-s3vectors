@@ -8,6 +8,7 @@ import boto3
 import json
 import os
 from strands import tool
+from .privacy_middleware import PrivacyRole, privacy_guarded_tool
 
 # Get AWS account details
 region = os.environ.get('AWS_DEFAULT_REGION', 'us-east-1')
@@ -67,6 +68,7 @@ Always emphasize that clinical decisions require professional medical judgment.
 """
 
 @tool
+@privacy_guarded_tool(PrivacyRole.CLINICAL)
 def search_medical_guidelines(clinical_query: str) -> str:
     """
     Search ACR medical guidelines using Knowledge Base.
@@ -107,6 +109,7 @@ def search_medical_guidelines(clinical_query: str) -> str:
         return json.dumps({"error": str(e)})
 
 @tool
+@privacy_guarded_tool(PrivacyRole.CLINICAL)
 def validate_radiology_report(report_content: str) -> str:
     """
     Validate radiology report against ACR guidelines for structure and completeness.

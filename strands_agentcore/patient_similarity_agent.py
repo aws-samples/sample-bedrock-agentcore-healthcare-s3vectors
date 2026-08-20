@@ -4,6 +4,7 @@ import os
 from typing import Dict, Any
 from strands import Agent, tool
 from strands.models import BedrockModel
+from .privacy_middleware import PrivacyRole, privacy_guarded_tool
 
 # Get AWS account information
 sts_client = boto3.client('sts')
@@ -44,6 +45,7 @@ Do not provide extensive clinical insights unless directly supported by high-sim
 """
 
 @tool
+@privacy_guarded_tool(PrivacyRole.SIMILARITY)
 def find_similar_patients(patient_query: str) -> str:
     """
     Find similar patients from FHIR database using S3 Vectors.

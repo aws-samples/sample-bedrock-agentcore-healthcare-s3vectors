@@ -3,6 +3,7 @@ import json
 from typing import Dict, Any
 from strands import Agent, tool
 from strands.models import BedrockModel
+from .privacy_middleware import PrivacyRole, privacy_guarded_tool
 
 # Import agent tools and instructions
 from .medical_billing_agent import medical_billing_agent_instruction, medical_billing_agent_tools, query_medical_billing, calculate_supply_costs, check_authorization_requirements
@@ -40,6 +41,7 @@ def _get_bedrock_model():
 
 # Define agent tools following "Agents as Tools" pattern
 @tool
+@privacy_guarded_tool(PrivacyRole.SUPERVISOR)
 def medical_billing_agent(query: str) -> str:
     """
     Get medical billing codes, fees, and coverage information using Strands framework
@@ -65,6 +67,7 @@ def medical_billing_agent(query: str) -> str:
         raise
 
 @tool
+@privacy_guarded_tool(PrivacyRole.SUPERVISOR)
 def patient_similarity_agent(query: str) -> str:
     """
     Find similar patients using FHIR data with Strands framework
@@ -90,6 +93,7 @@ def patient_similarity_agent(query: str) -> str:
         raise
 
 @tool
+@privacy_guarded_tool(PrivacyRole.SUPERVISOR)
 def acr_guidelines_agent(query: str) -> str:
     """
     Search ACR guidelines and validate radiology reports using Strands framework
